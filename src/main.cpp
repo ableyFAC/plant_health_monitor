@@ -1,80 +1,84 @@
-/*
-  Plant health monitor: STEMMA soil sensor + DHT22 on ESP32 (Arduino framework).
-
-  Libraries (Library Manager, or lib_deps in PlatformIO):
-    - Adafruit seesaw Library
-    - DHT sensor library (Adafruit)
-    - Adafruit Unified Sensor
-
-  Wiring:
-    STEMMA soil: VIN -> 3V3, GND -> GND, SDA -> GPIO 21, SCL -> GPIO 22
-    DHT22:       VCC -> 3V3, GND -> GND, DATA -> GPIO 4
-                 (bare 4-pin DHT22 needs a 10k resistor between VCC and DATA;
-                  3-pin breakout boards already have it)
-*/
 
 #include <Arduino.h>
 #include <Wire.h>
 #include "Adafruit_seesaw.h"
-#include "DHT.h"
 
-// ---------- Pins / config ----------
-#define DHT_PIN   4
-#define DHT_TYPE  DHT22
-// #define I2C_SDA 21
-// #define I2C_SCL 22
+// Soil sensor configuration
+const uint8_t SENSOR_ADDR = 0x36;
+const unsigned long READ_INTERVAL_MS = 2000;
 
-const uint8_t SOIL_ADDR = 0x36;               // 0x36-0x39 depending on address jumpers
-const unsigned long READ_INTERVAL_MS = 2000;  // DHT22 needs at least 2 s between reads
+// Photoresistor configuration
+const int PHOTO_PIN = 34;  // ESP32 ADC pin
 
-// Soil calibration: measure in dry air and in water, then update.
+// Soil moisture calibration
 const int RAW_DRY = 200;
 const int RAW_WET = 2000;
 
-// ---------- Globals ----------
 Adafruit_seesaw soilSensor;
-DHT dht(DHT_PIN, DHT_TYPE);
-bool soilOk = false;
+bool soilSensorOk = false;
+
 unsigned long lastRead = 0;
 
+// Convert soil sensor raw reading to percentage
 float rawToPercent(uint16_t raw) {
-  float pct = (float)((int)raw - RAW_DRY) / (RAW_WET - RAW_DRY) * 100.0f;
+  float pct = (float)((int)raw - RAW_DRY) /
+              (RAW_WET - RAW_DRY) * 100.0f;
+
   return constrain(pct, 0.0f, 100.0f);
+}
+
+// Convert photoresistor reading to approximate brightness percentage
+float lightToPercent(int raw) {
+  return (raw / 4095.0f) * 100.0f;
 }
 
 void setup() {
   Serial.begin(115200);
   delay(500);
 
-  // Wire.setPins(I2C_SDA, I2C_SCL);  // uncomment if using non-default I2C pins
+  // Initialize I2C
+  Wire.begin(21, 22);
 
-  soilOk = soilSensor.begin(SOIL_ADDR);
-  Serial.println(soilOk ? "Soil sensor found." : "Soil sensor NOT found. Check wiring/address.");
+  // Initialize photoresistor ADC
+  analogReadResolution(12);  // 0-4095
 
-  dht.begin();
-  Serial.println("DHT22 started.");
+  // Initialize soil sensor
+  soilSensorOk = soilSensor.begin(SENSOR_ADDR);
+
+  if (soilSensorOk) {
+    Serial.print("Soil sensor found, seesaw version: ");
+    Serial.println(soilSensor.getVersion(), HEX);
+  } else {
+    Serial.println("Soil sensor NOT found. Check wiring and address.");
+  }
+
+  Serial.println("Photoresistor initialized.");
 }
 
 void loop() {
-  if (millis() - lastRead < READ_INTERVAL_MS) return;
-  lastRead = millis();
+  if (millis() - lastRead >= READ_INTERVAL_MS) {
+    lastRead = millis();
 
-  // --- Soil sensor ---
-  if (soilOk) {
-    uint16_t raw = soilSensor.touchRead(0);
-    float soilTempC = soilSensor.getTemp();
-    Serial.printf("Soil:  moisture %u raw (%.0f%%)  soil temp %.1f C\n",
-                  raw, rawToPercent(raw), soilTempC);
+    // Read soil sensor
+    if (soilSensorOk) {
+      uint16_t raw = soilSensor.touchRead(0);
+      float tempC = soilSensor.getTemp();
+
+      Serial.printf(
+        "Soil Moisture: %u raw (%.0f%%) | Soil Temp: %.1f C\n",
+        raw, rawToPercent(raw), tempC
+      );
+    }
+
+    // Read photoresistor
+    int lightRaw = analogRead(PHOTO_PIN);
+    float brightness = lightToPercent(lightRaw);
+
+    Serial.printf(
+      "Light: %d raw | Brightness: %.1f%%\n",
+      lightRaw, brightness
+    );
+
+    Serial.println("---------------------------");
   }
-
-  // --- DHT22 ---
-  float humidity = dht.readHumidity();
-  float airTempC = dht.readTemperature();   // Celsius
-  if (isnan(humidity) || isnan(airTempC)) {
-    Serial.println("Air:   DHT22 read failed. Check wiring/pull-up resistor.");
-  } else {
-    Serial.printf("Air:   %.1f C  humidity %.1f%%\n", airTempC, humidity);
-  }
-
-  Serial.println();
 }
