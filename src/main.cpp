@@ -1,18 +1,28 @@
 #include <Arduino.h>
+#include <Wifi.h>
+#include "adafruit_seesaw.h"
+
+// pin numbers are temporary
+
+#define BAUD_RATE 11520
+#define SOIL_SENSER_PIN 1
+#define DHT22_PIN 2
+#define PHOTORESISTOR_PIN 3
+
+Adafruit_seesaw soilSensor;
 
 // put function declarations here:
-int myFunction(int, int);
 
-void setup() {
+void setup() 
+{
   // put your setup code here, to run once:
-  int result = myFunction(2, 3);
+  Serial.begin(BAUD_RATE);
 }
 
-void loop() {
+void loop() 
+{
   // put your main code here, to run repeatedly:
-}
 
-// put function definitions here:
-int myFunction(int x, int y) {
-  return x + y;
+  float temp = soilSensor.getTemp();
+  float moisture = soilSensor.touchRead(0);
 }
