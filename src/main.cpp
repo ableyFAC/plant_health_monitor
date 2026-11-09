@@ -4,7 +4,7 @@
 
 // pin numbers are temporary
 
-#define BAUD_RATE 11520
+#define BAUD_RATE 115200
 #define SOIL_SENSER_PIN 1
 #define DHT22_PIN 2
 #define PHOTORESISTOR_PIN 3
