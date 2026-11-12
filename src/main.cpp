@@ -1,3 +1,4 @@
+
 #include <Arduino.h>
 #include <Wire.h>
 #include "Adafruit_seesaw.h"
@@ -40,7 +41,7 @@ void setup() {
   Serial.begin(115200);
   delay(500);
 
-  // Initialize I2C (shared by soil sensor and SHT40)
+  // Initialize I2C
   Wire.begin(21, 22);
 
   // Initialize photoresistor ADC
