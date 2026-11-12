@@ -1,7 +1,7 @@
-
 #include <Arduino.h>
 #include <Wire.h>
 #include "Adafruit_seesaw.h"
+#include "Adafruit_SHT4x.h"
 
 // Soil sensor configuration
 const uint8_t SENSOR_ADDR = 0x36;
@@ -16,6 +16,10 @@ const int RAW_WET = 2000;
 
 Adafruit_seesaw soilSensor;
 bool soilSensorOk = false;
+
+// SHT40 air temperature / humidity sensor (I2C address 0x44, shares bus with seesaw)
+Adafruit_SHT4x sht4 = Adafruit_SHT4x();
+bool shtOk = false;
 
 unsigned long lastRead = 0;
 
@@ -36,7 +40,7 @@ void setup() {
   Serial.begin(115200);
   delay(500);
 
-  // Initialize I2C
+  // Initialize I2C (shared by soil sensor and SHT40)
   Wire.begin(21, 22);
 
   // Initialize photoresistor ADC
@@ -50,6 +54,18 @@ void setup() {
     Serial.println(soilSensor.getVersion(), HEX);
   } else {
     Serial.println("Soil sensor NOT found. Check wiring and address.");
+  }
+
+  // Initialize SHT40
+  shtOk = sht4.begin(&Wire);
+
+  if (shtOk) {
+    Serial.print("SHT40 found, serial number: 0x");
+    Serial.println(sht4.readSerial(), HEX);
+    sht4.setPrecision(SHT4X_HIGH_PRECISION);
+    sht4.setHeater(SHT4X_NO_HEATER);
+  } else {
+    Serial.println("SHT40 NOT found. Check wiring (address 0x44).");
   }
 
   Serial.println("Photoresistor initialized.");
@@ -68,6 +84,20 @@ void loop() {
         "Soil Moisture: %u raw (%.0f%%) | Soil Temp: %.1f C\n",
         raw, rawToPercent(raw), tempC
       );
+    }
+
+    // Read SHT40 (air temperature and humidity)
+    if (shtOk) {
+      sensors_event_t humidity, temp;
+
+      if (sht4.getEvent(&humidity, &temp)) {
+        Serial.printf(
+          "Air Temp: %.1f C | Humidity: %.1f%% RH\n",
+          temp.temperature, humidity.relative_humidity
+        );
+      } else {
+        Serial.println("SHT40 read failed.");
+      }
     }
 
     // Read photoresistor
