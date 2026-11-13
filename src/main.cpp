@@ -34,8 +34,8 @@ const int RAW_DRY       = 200;
 const int RAW_WET       = 2000;
 
 // temperature thresholds, in Celsius (compared against r.airTempC)
-const float TOO_HOT  = 32.0f;   // ~90 F
-const float TOO_COLD = 10.0f;   // ~50 F
+const float TOO_HOT  = 90.0f;   // ~90 F
+const float TOO_COLD = 50.0f;   // ~50 F
 
 // finish: humidity thresholds
 
@@ -51,7 +51,7 @@ bool shtOk = false;
 uint32_t seqNo = 0;      // message counter: gaps in seq = lost messages
 
 // ============================================================================================
-// Sensors
+// Sensorsr
 // ============================================================================================
 
 struct Reading {
@@ -100,11 +100,11 @@ void printReading(const Reading& r) {
   }
   if (r.airOk) {
     Serial.printf("Air Temp: %.1f C | Humidity: %.1f%% RH\n", r.airTempC, r.humidity);
-
-    if (r.airTempC >= TOO_HOT) {
-      Serial.printf("%.1f C: Environment is too hot! Move the plant to somewhere cooler.\n", r.airTempC);
-    } else if (r.airTempC <= TOO_COLD) {
-      Serial.printf("%.1f C: Environment is too cold! Move the plant to somewhere warmer.\n", r.airTempC);
+    float tempF = (soilSensor.getTemp() * 9/5) + 32.0;
+    if (tempF >= TOO_HOT) {
+      Serial.printf("%.1f F: Environment is too hot! Move the plant to somewhere cooler.\n", tempF);
+    } else if (tempF <= TOO_COLD) {
+      Serial.printf("%.1f F: Environment is too cold! Move the plant to somewhere warmer.\n", tempF);
     }
   } else if (shtOk) {
     Serial.println("SHT40 read failed.");
