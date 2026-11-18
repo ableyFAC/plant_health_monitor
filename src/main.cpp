@@ -34,8 +34,8 @@ const uint16_t RAW_DRY = 200;
 const uint16_t RAW_WET = 2000;
 
 // temperature thresholds, in Celsius (compared against r.airTempC)
-const float TOO_HOT  = 32.0f;   // ~90 F
-const float TOO_COLD = 10.0f;   // ~50 F
+const float TOO_HOT  = 90.0f;   // ~90 F
+const float TOO_COLD = 50.0f;   // ~50 F
 
 // humidity thresholds, most house plants' environment should be in this range threholds
 const float HUMID_LOW_THRESHOLD = 60.0f;
@@ -61,7 +61,7 @@ bool shtOk = false;
 uint32_t seqNo = 0;      // message counter: gaps in seq = lost messages
 
 // ============================================================================================
-// Sensors
+// Sensorsr
 // ============================================================================================
 
 struct Reading 
