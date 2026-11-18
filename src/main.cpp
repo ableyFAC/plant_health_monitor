@@ -29,19 +29,29 @@ constexpr uint32_t PRINT_MS  = 5000;    // Serial printout + OLED refresh
 
 // ---------------- Sensor settings ----------------
 const uint8_t SOIL_ADDR = 0x36;
-const int PHOTO_PIN     = 34;           // same pin as IoTPins::POT_ADC: don't wire the pot too
-const int RAW_DRY       = 200;
-const int RAW_WET       = 2000;
+const int PHOTO_PIN = 34;           // same pin as IoTPins::POT_ADC: don't wire the pot too
+const uint16_t RAW_DRY = 200;
+const uint16_t RAW_WET = 2000;
 
 // temperature thresholds, in Celsius (compared against r.airTempC)
 const float TOO_HOT  = 32.0f;   // ~90 F
 const float TOO_COLD = 10.0f;   // ~50 F
 
-// finish: humidity thresholds
+// humidity thresholds, most house plants' environment should be in this range threholds
+const float HUMID_LOW_THRESHOLD = 60.0f;
+const float HUMIT_HIGH_THRESHOLD = 70.0f;
 
-// finish: light/brightness thresholds
+// double check: light/brightness thresholds 
+const uint16_t PHOTORESISTOR_OHMS = 10000;
+const uint32_t tooBright = 10000; // direct sunlight
+const uint32_t tooDark = 500; // may be too strict, but that's the general lower bound for houseplants 
+const float resistanceAtTen = 15000.0; // the resistance the LDR feels at 10 lux
+const float GAMMA = 0.7;
+const float luxToFC = 10.764;
 
-// finish: soil moisture threshold
+// soil moisture threshold. this is a very generic threshold tailored for most house plants
+const float TOO_DRY = 21.0f;
+const float TOO_WET = 40.0f;
 
 Adafruit_seesaw soilSensor;
 bool soilSensorOk = false;
@@ -54,35 +64,57 @@ uint32_t seqNo = 0;      // message counter: gaps in seq = lost messages
 // Sensors
 // ============================================================================================
 
-struct Reading {
+struct Reading 
+{
   bool soilOk = false, airOk = false;
   uint16_t soilRaw = 0;
   float soilPct = 0, soilTempC = 0;
   float airTempC = 0, humidity = 0;
   int lightRaw = 0;
   float lightPct = 0;
+  int fcBrightness = 0;
 };
 
-float rawToPercent(uint16_t raw) {
+float rawSoilToPercent(uint16_t raw) 
+{
   float pct = (float)((int)raw - RAW_DRY) / (RAW_WET - RAW_DRY) * 100.0f;
   return constrain(pct, 0.0f, 100.0f);
 }
 
-float lightToPercent(int raw) {
-  return (raw / 4095.0f) * 100.0f;
+// turns a light reading into a Lux value
+// accomplished via the Power-law approximation
+// with a gamma of 0.7
+float lightToPercent(int raw) 
+{
+  return (raw / 4095.0f) * 100.0f; // measured in percentage
+  // 100% brightness means it's really bright
+  // 0% brightness probably means it's pitch black
 }
 
-Reading readSensors() {
+int brightnessLevel(int raw)
+{
+  float vOut = (raw / 4096.0) * 3.3;
+
+  // calculates light dependent resistance of the photoresistor
+  float rLDR = PHOTORESISTOR_OHMS * ((3.3 - vOut) / vOut);
+
+  return (pow((resistanceAtTen / rLDR), (1 / GAMMA)) * 10.0) / luxToFC;
+}
+Reading readSensors() 
+{
   Reading r;
-  if (soilSensorOk) {
+  if (soilSensorOk) 
+  {
     r.soilRaw   = soilSensor.touchRead(0);
-    r.soilPct   = rawToPercent(r.soilRaw);
+    r.soilPct   = rawSoilToPercent(r.soilRaw);
     r.soilTempC = soilSensor.getTemp();
     r.soilOk    = true;
   }
-  if (shtOk) {
+  if (shtOk) 
+  {
     sensors_event_t hum, temp;
-    if (sht4.getEvent(&hum, &temp)) {
+    if (sht4.getEvent(&hum, &temp)) 
+    {
       r.airTempC = temp.temperature;
       r.humidity = hum.relative_humidity;
       r.airOk    = true;
@@ -90,31 +122,41 @@ Reading readSensors() {
   }
   r.lightRaw = analogRead(PHOTO_PIN);
   r.lightPct = lightToPercent(r.lightRaw);
+  r.fcBrightness = brightnessLevel(r.lightRaw);
   return r;
 }
 
-void printReading(const Reading& r) {
-  if (r.soilOk) {
+void printReading(const Reading& r) 
+{
+  if (r.soilOk) 
+  {
     Serial.printf("Soil Moisture: %u raw (%.0f%%) | Soil Temp: %.1f C\n",
                   r.soilRaw, r.soilPct, r.soilTempC);
   }
-  if (r.airOk) {
+  if (r.airOk) 
+  {
     Serial.printf("Air Temp: %.1f C | Humidity: %.1f%% RH\n", r.airTempC, r.humidity);
 
-    if (r.airTempC >= TOO_HOT) {
+    if (r.airTempC >= TOO_HOT) 
+    {
       Serial.printf("%.1f C: Environment is too hot! Move the plant to somewhere cooler.\n", r.airTempC);
-    } else if (r.airTempC <= TOO_COLD) {
+    } 
+    else if (r.airTempC <= TOO_COLD) 
+    {
       Serial.printf("%.1f C: Environment is too cold! Move the plant to somewhere warmer.\n", r.airTempC);
     }
-  } else if (shtOk) {
+  } 
+  else if (shtOk) 
+  {
     Serial.println("SHT40 read failed.");
   }
-  Serial.printf("Light: %d raw | Brightness: %.1f%%\n", r.lightRaw, r.lightPct);
+  Serial.printf("Light: %d raw | Brightness: %.1f%% | in foot candles: %d\n", r.lightRaw, r.lightPct, r.fcBrightness);
   Serial.println("---------------------------");
 }
 
 // 128x64 OLED, size-1 text: ~21 characters per line.
-void drawReading(const Reading& r) {
+void drawReading(const Reading& r) 
+{
   String line1 = r.soilOk ? "Soil " + String(r.soilPct, 0) + "%  " + String(r.soilTempC, 1) + "C"
                           : String("Soil: no sensor");
   String line2 = r.airOk  ? "Air " + String(r.airTempC, 1) + "C  " + String(r.humidity, 0) + "%RH"
@@ -126,12 +168,24 @@ void drawReading(const Reading& r) {
 }
 
 // Format a float, or JSON null if the sensor is missing.
-void fmt(char* out, size_t n, bool ok, float v, const char* f = "%.2f") {
-  if (ok) snprintf(out, n, f, v); else snprintf(out, n, "null");
+void fmt(char* out, size_t n, bool ok, float v, const char* f = "%.2f") 
+{
+  if(ok)
+  {
+    snprintf(out, n, f, v); 
+  }
+  else
+  {
+    snprintf(out, n, "null");
+  }
 }
 
-bool publishTelemetry() {
-  if (!mqtt.connected()) return false;
+bool publishTelemetry() 
+{
+  if (!mqtt.connected())
+  {
+    return false;
+  }
   Reading r = readSensors();
 
   char soilRaw[12], soilPct[12], soilT[12], airT[12], hum[12];
@@ -158,33 +212,59 @@ bool publishTelemetry() {
 // Serial console
 // ============================================================================================
 
-void printHelp() {
+void printHelp() 
+{
   Serial.println("Commands: HELP | STATUS | PUB (publish now) | PROVISION | FORGET");
 }
 
-void handleCommand(String line) {
+void handleCommand(String line) 
+{
   line.trim();
   line.toUpperCase();
-  if (line.length() == 0) return;
-  if (line == "HELP")   { printHelp(); return; }
-  if (line == "STATUS") {
+  if (line.length() == 0)
+  {
+    return;
+  }
+  if (line == "HELP")
+  { 
+    printHelp(); return; 
+  }
+  if (line == "STATUS") 
+  {
     printNetStatus();
     Serial.print("  period: "); Serial.print(PERIOD_MS); Serial.println(" ms");
     return;
   }
-  if (line == "PUB") {
+  if (line == "PUB") 
+  {
     if (!mqtt.connected()) { Serial.println("ERR not connected to the broker"); return; }
     if (publishTelemetry()) pubOk++; else pubFail++;
     return;
   }
-  if (line == "FORGET")    { goOfflineCleanly(); forgetCredentials(); Serial.println("Rebooting..."); ESP.restart(); return; }
-  if (line == "PROVISION") { goOfflineCleanly(); runProvisioning();   Serial.println("Rebooting..."); ESP.restart(); return; }
+  if (line == "FORGET")
+  { 
+    goOfflineCleanly(); 
+    forgetCredentials(); 
+    Serial.println("Rebooting..."); 
+    ESP.restart(); 
+    return; 
+  }
+  if (line == "PROVISION")
+  { 
+    goOfflineCleanly(); 
+    runProvisioning();   
+    Serial.println("Rebooting..."); 
+    ESP.restart(); 
+    return; 
+  }
   Serial.println("ERR unknown command. Type HELP");
 }
 
-void pollConsole() {
+void pollConsole() 
+{
   static String buf;
-  while (Serial.available()) {
+  while (Serial.available()) 
+  {
     char c = (char)Serial.read();
     if (c == '\r') continue;
     if (c == '\n') { handleCommand(buf); buf = ""; continue; }
@@ -194,7 +274,8 @@ void pollConsole() {
 
 // ============================================================================================
 
-void setup() {
+void setup() 
+{
   iotStartSerial("Plant Monitor + MQTT");
   iotInitI2C();                 // SDA 21, SCL 22
   iotInitSPI();                 // for the OLED
@@ -209,29 +290,47 @@ void setup() {
 
   // SHT40
   shtOk = sht4.begin(&Wire);
-  if (shtOk) {
+  if (shtOk) 
+  {
     Serial.print("SHT40 found, serial number: 0x"); Serial.println(sht4.readSerial(), HEX);
     sht4.setPrecision(SHT4X_HIGH_PRECISION);
     sht4.setHeater(SHT4X_NO_HEATER);
-  } else Serial.println("SHT40 NOT found. Check wiring (address 0x44).");
+  } 
+  else
+  {
+    Serial.println("SHT40 NOT found. Check wiring (address 0x44).");
+  }
 
   netSetup();                   // credentials + Wi-Fi + MQTT (plant_net.cpp)
   printHelp();
 }
 
-void loop() {
+void loop() 
+{
   pollConsole();
   netLoop();                    // keeps Wi-Fi and MQTT connected
 
   static uint32_t lastPrint = 0;
-  if (iotEvery(PRINT_MS, lastPrint)) {
+  if (iotEvery(PRINT_MS, lastPrint)) 
+  {
     Reading r = readSensors();
     printReading(r);
     drawReading(r);
   }
 
   static uint32_t lastPub = 0;
-  if (iotEvery(PERIOD_MS, lastPub)) {
-    if (mqtt.connected()) { if (publishTelemetry()) pubOk++; else pubFail++; }
+  if (iotEvery(PERIOD_MS, lastPub)) 
+  {
+    if (mqtt.connected()) 
+    { 
+      if (publishTelemetry())
+      {
+        pubOk++; 
+      }
+      else
+      {
+        pubFail++; 
+      }
+    }   
   }
 }
