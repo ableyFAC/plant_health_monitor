@@ -1,334 +1,1332 @@
 [
-  {
-    "id": "a5f0c1d2e3b40001",
-    "type": "tab",
-    "label": "Team 5 Plant Monitor cloud dashboard",
-    "disabled": false,
-    "info": "IoT@UCI Lab 5. Device -> EMQX Cloud (MQTT over TLS) -> this flow -> Dashboard at http://localhost:1880/dashboard/lab5"
-  },
-  {
-    "id": "a5f0c1d2e3b40010",
-    "type": "ui-base",
-    "name": "IoT@UCI",
-    "path": "/dashboard",
-    "appIcon": "",
-    "includeClientData": true,
-    "acceptsClientConfig": [
-      "ui-notification",
-      "ui-control"
-    ],
-    "showPathInSidebar": false,
-    "headerContent": "page",
-    "navigationStyle": "default",
-    "titleBarStyle": "default",
-    "showReconnectNotification": true,
-    "notificationDisplayTime": 1,
-    "showDisconnectNotification": true,
-    "allowInstall": false
-  },
-  {
-    "id": "a5f0c1d2e3b40011",
-    "type": "ui-theme",
-    "name": "IoT@UCI theme",
-    "colors": {
-      "surface": "#0064a4",
-      "primary": "#0064a4",
-      "bgPage": "#f8fafc",
-      "groupBg": "#ffffff",
-      "groupOutline": "#e2e8f0"
+    {
+        "id": "p05a000000000001",
+        "type": "tab",
+        "label": "Team 5 Plant Monitor",
+        "disabled": false,
+        "info": "Plant Health Monitor (CS 147, Team 5).\n\nDevice -> EMQX Cloud (MQTT over TLS) -> this flow -> dashboard at http://localhost:1880/dashboard/plant\n\nEvery message is also appended to ~/plant-monitor-logs/messages.jsonl (set the PLANT_LOG_DIR environment variable to change the folder). tools/analyze_log.py turns that file into the numbers for the reliability section."
     },
-    "sizes": {
-      "density": "default",
-      "pagePadding": "12px",
-      "groupGap": "12px",
-      "groupBorderRadius": "6px",
-      "widgetGap": "12px"
+    {
+        "id": "p05a000000000010",
+        "type": "ui-base",
+        "name": "Plant Monitor",
+        "path": "/dashboard",
+        "appIcon": "",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "headerContent": "page",
+        "navigationStyle": "default",
+        "titleBarStyle": "default",
+        "showReconnectNotification": true,
+        "notificationDisplayTime": 1,
+        "showDisconnectNotification": true,
+        "allowInstall": false
+    },
+    {
+        "id": "p05a000000000011",
+        "type": "ui-theme",
+        "name": "Plant theme",
+        "colors": {
+            "surface": "#2e7d32",
+            "primary": "#2e7d32",
+            "bgPage": "#f8fafc",
+            "groupBg": "#ffffff",
+            "groupOutline": "#e2e8f0"
+        },
+        "sizes": {
+            "density": "default",
+            "pagePadding": "12px",
+            "groupGap": "12px",
+            "groupBorderRadius": "6px",
+            "widgetGap": "12px"
+        }
+    },
+    {
+        "id": "p05a000000000012",
+        "type": "ui-page",
+        "name": "Plant 05",
+        "ui": "p05a000000000010",
+        "path": "/plant",
+        "icon": "sprout",
+        "layout": "grid",
+        "theme": "p05a000000000011",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": 0,
+                "cols": 3
+            },
+            {
+                "name": "Tablet",
+                "px": 576,
+                "cols": 6
+            },
+            {
+                "name": "Small Desktop",
+                "px": 768,
+                "cols": 9
+            },
+            {
+                "name": "Desktop",
+                "px": 1024,
+                "cols": 12
+            }
+        ],
+        "order": 1,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "p05a000000000013",
+        "type": "ui-group",
+        "name": "Device",
+        "page": "p05a000000000012",
+        "width": 12,
+        "height": 1,
+        "order": 1,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "p05a000000000014",
+        "type": "ui-group",
+        "name": "Now",
+        "page": "p05a000000000012",
+        "width": 12,
+        "height": 1,
+        "order": 2,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "p05a000000000015",
+        "type": "ui-group",
+        "name": "Last 72 hours",
+        "page": "p05a000000000012",
+        "width": 12,
+        "height": 1,
+        "order": 3,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "p05a000000000016",
+        "type": "ui-group",
+        "name": "Alerts and events",
+        "page": "p05a000000000012",
+        "width": 12,
+        "height": 1,
+        "order": 4,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "p05a000000000021",
+        "type": "tls-config",
+        "name": "Verify broker (system CAs)",
+        "cert": "",
+        "key": "",
+        "ca": "",
+        "certname": "",
+        "keyname": "",
+        "caname": "",
+        "servername": "",
+        "verifyservercert": true,
+        "alpnprotocol": ""
+    },
+    {
+        "id": "p05a000000000020",
+        "type": "mqtt-broker",
+        "name": "EMQX Cloud",
+        "broker": "YOUR-DEPLOYMENT.emqxsl.com",
+        "port": "8883",
+        "tls": "p05a000000000021",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": true,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "p05a00000000011d",
+        "type": "comment",
+        "z": "p05a000000000001",
+        "name": "Before you deploy: read the steps (double-click me)",
+        "info": "1. Double-click any MQTT-in node, then the pencil next to 'EMQX Cloud'.\n   Connection tab: Server = your EMQX deployment address, Port 8883, 'Use TLS' ticked.\n   Security tab: the username and password for Node-RED (not the device's, if you made two).\n2. Deploy. Open http://localhost:1880/dashboard/plant\n3. The password is kept in flows_cred.json in ~/.node-red, not in this file. Never commit that file.\n\nMessages are appended to ~/plant-monitor-logs/messages.jsonl. Keep the laptop awake during the 72-hour test.",
+        "x": 260,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "p05a00000000011e",
+        "type": "mqtt in",
+        "z": "p05a000000000001",
+        "name": "telemetry",
+        "topic": "plant/plant-05/telemetry",
+        "qos": "1",
+        "datatype": "auto-detect",
+        "broker": "p05a000000000020",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 130,
+        "y": 160,
+        "wires": [
+            [
+                "p05a000000000110",
+                "p05a000000000111",
+                "p05a000000000112",
+                "p05a000000000113",
+                "p05a000000000118"
+            ]
+        ]
+    },
+    {
+        "id": "p05a000000000118",
+        "type": "debug",
+        "z": "p05a000000000001",
+        "name": "raw telemetry",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 370,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "p05a000000000110",
+        "type": "function",
+        "z": "p05a000000000001",
+        "name": "values for gauges and charts",
+        "func": "// One telemetry message -> one point per quantity.\n// Each output feeds a gauge (reads payload.y) and a chart (reads payload.x and payload.y).\n// x is the time the reading was TAKEN (the device's ts), not the time it arrived, so readings\n// that waited in the device's offline queue land at the right place on the chart.\nconst p = msg.payload;\nif (!p || typeof p !== 'object') return null;\nconst lateMs = (typeof p.late_s === 'number' && p.late_s > 0) ? p.late_s * 1000 : 0;\nconst x = (typeof p.ts === 'number' && p.ts > 0) ? p.ts * 1000 : Date.now() - lateMs;   // no clock yet: arrival - delay\nconst point = (topic, v) => (typeof v === 'number' && isFinite(v)) ? { topic, payload: { x, y: v } } : null;\nreturn [\n    point('Soil moisture %', p.soil_pct),\n    point('Air temperature C', p.air_temp_c),\n    point('Humidity %', p.humidity_pct),\n    point('Light %', p.light_pct)\n];\n",
+        "outputs": 4,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 160,
+        "wires": [
+            [
+                "p05a000000000106",
+                "p05a00000000010a"
+            ],
+            [
+                "p05a000000000107",
+                "p05a00000000010b"
+            ],
+            [
+                "p05a000000000108",
+                "p05a00000000010c"
+            ],
+            [
+                "p05a000000000109",
+                "p05a00000000010d"
+            ]
+        ]
+    },
+    {
+        "id": "p05a000000000111",
+        "type": "function",
+        "z": "p05a000000000001",
+        "name": "summary lines and counters",
+        "func": "// Text lines for the Device group, and running counters since Node-RED started.\n// The exact numbers for the report come from tools/analyze_log.py, which reads the whole log.\nconst p = msg.payload;\nif (!p || typeof p !== 'object' || typeof p.seq !== 'number') return null;\n\nconst st = flow.get('stats') || { received: 0, missing: 0, late: 0, reboots: 0, boot: null, seq: 0 };\nst.received++;\nif (st.boot === null) {\n    st.boot = p.boot; st.seq = p.seq;            // first message we see: nothing to compare with\n} else if (p.boot !== st.boot) {\n    // The boot counter changed: the device restarted. It can jump by more than one if some\n    // boots never got a message through (for example a brownout loop).\n    st.reboots += (p.boot > st.boot) ? (p.boot - st.boot) : 1;\n    st.missing += Math.max(0, p.seq - 1);        // a new boot starts at seq 1\n    st.boot = p.boot; st.seq = p.seq;\n} else if (p.seq > st.seq) {\n    st.missing += p.seq - st.seq - 1;            // a jump in seq = messages that never arrived\n    st.seq = p.seq;\n}\nif ((p.late_s || 0) > 60) st.late++;             // waited in the device's offline queue\nflow.set('stats', st);\n\nconst alerts = Array.isArray(p.alerts) ? p.alerts : [];\n// null means the sensor gave no reading. The gauge keeps its last value, so say it here.\nconst noReading = [];\nif (typeof p.soil_pct !== 'number') noReading.push('soil sensor: no reading');\nif (typeof p.air_temp_c !== 'number') noReading.push('air sensor: no reading');\nconst plantLine = (alerts.length ? alerts.join(', ') : 'OK') + (noReading.length ? ' | ' + noReading.join(', ') : '');\nconst up = p.uptime_s || 0;\nconst upText = Math.floor(up / 86400) + ' d ' + Math.floor((up % 86400) / 3600) + ' h ' + Math.floor((up % 3600) / 60) + ' min';\nconst fc = (typeof p.light_fc === 'number') ? p.light_fc.toFixed(1) + ' fc' : 'n/a';\n\nreturn [\n    { payload: new Date().toLocaleString() + '  (seq ' + p.seq + ', boot ' + p.boot + ')' },\n    { payload: plantLine },\n    { payload: 'received ' + st.received + ' | missing ' + st.missing + ' | sent late ' + st.late + ' | reboots ' + st.reboots },\n    { payload: 'RSSI ' + p.rssi_dbm + ' dBm | light ' + fc + ' | up ' + upText + ' | every ' + p.period_s + ' s' }\n];\n",
+        "outputs": 4,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 320,
+        "wires": [
+            [
+                "p05a000000000102"
+            ],
+            [
+                "p05a000000000103"
+            ],
+            [
+                "p05a000000000104"
+            ],
+            [
+                "p05a000000000105"
+            ]
+        ]
+    },
+    {
+        "id": "p05a000000000112",
+        "type": "function",
+        "z": "p05a000000000001",
+        "name": "stale-data watchdog",
+        "func": "// Stale-data watchdog. The broker only knows whether the device is connected. A device whose\n// sensor loop froze would still look \"online\". So: if no telemetry arrives for 3 periods\n// (plus 30 s), raise an event, and raise another one when data comes back.\n//\n// The timer is also started when the flows start (msg.arm from \"start marker\"), so a device that\n// was already dead when Node-RED came up is noticed too.\nconst p = msg.payload;\nconst isTelemetry = !!p && typeof p === 'object' && typeof p.seq === 'number';\nif (!isTelemetry && !msg.arm) return null;\nif (!isTelemetry && context.get('timer')) return null;     // a real message already set the timer\nconst periodS = (isTelemetry && typeof p.period_s === 'number' && p.period_s > 0) ? p.period_s : 900;\nconst limitMs = (3 * periodS + 30) * 1000;\n\nconst old = context.get('timer');\nif (old) clearTimeout(old);\nconst wasStale = context.get('stale') === true;\ncontext.set('stale', false);\ncontext.set('timer', setTimeout(() => {\n    context.set('stale', true);\n    node.send({ topic: 'local/stale', payload: { kind: 'stale', text: 'No data for ' + Math.round(limitMs / 60000) + ' min',\n        detail: 'expected one message every ' + periodS + ' s', notify: true } });\n}, limitMs));\n\nif (isTelemetry && wasStale) {\n    return { topic: 'local/stale', payload: { kind: 'stale', text: 'Data is back', detail: 'seq ' + p.seq + ', boot ' + p.boot, notify: false } };\n}\nreturn null;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "const t = context.get('timer');\nif (t) clearTimeout(t);\n",
+        "libs": [],
+        "x": 400,
+        "y": 440,
+        "wires": [
+            [
+                "p05a000000000114",
+                "p05a000000000113"
+            ]
+        ]
+    },
+    {
+        "id": "p05a000000000106",
+        "type": "ui-gauge",
+        "z": "p05a000000000001",
+        "name": "soil gauge",
+        "group": "p05a000000000014",
+        "order": 1,
+        "value": "payload.y",
+        "valueType": "msg",
+        "width": 3,
+        "height": 3,
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "Soil moisture",
+        "alwaysShowTitle": true,
+        "floatingTitlePosition": "top-left",
+        "units": "%",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "color": "#c62828",
+                "from": 0
+            },
+            {
+                "color": "#2e7d32",
+                "from": 21
+            },
+            {
+                "color": "#1565c0",
+                "from": 40
+            }
+        ],
+        "min": 0,
+        "max": 100,
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 720,
+        "y": 120,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "p05a000000000107",
+        "type": "ui-gauge",
+        "z": "p05a000000000001",
+        "name": "air temp gauge",
+        "group": "p05a000000000014",
+        "order": 2,
+        "value": "payload.y",
+        "valueType": "msg",
+        "width": 3,
+        "height": 3,
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "Air temperature",
+        "alwaysShowTitle": true,
+        "floatingTitlePosition": "top-left",
+        "units": "C",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "color": "#1565c0",
+                "from": 0
+            },
+            {
+                "color": "#2e7d32",
+                "from": 10
+            },
+            {
+                "color": "#c62828",
+                "from": 32.2
+            }
+        ],
+        "min": 0,
+        "max": 45,
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 720,
+        "y": 160,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "p05a000000000108",
+        "type": "ui-gauge",
+        "z": "p05a000000000001",
+        "name": "humidity gauge",
+        "group": "p05a000000000014",
+        "order": 3,
+        "value": "payload.y",
+        "valueType": "msg",
+        "width": 3,
+        "height": 3,
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "Humidity",
+        "alwaysShowTitle": true,
+        "floatingTitlePosition": "top-left",
+        "units": "% RH",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "color": "#ef6c00",
+                "from": 0
+            },
+            {
+                "color": "#2e7d32",
+                "from": 60
+            },
+            {
+                "color": "#1565c0",
+                "from": 70
+            }
+        ],
+        "min": 0,
+        "max": 100,
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 720,
+        "y": 200,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "p05a000000000109",
+        "type": "ui-gauge",
+        "z": "p05a000000000001",
+        "name": "light gauge",
+        "group": "p05a000000000014",
+        "order": 4,
+        "value": "payload.y",
+        "valueType": "msg",
+        "width": 3,
+        "height": 3,
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "Light",
+        "alwaysShowTitle": true,
+        "floatingTitlePosition": "top-left",
+        "units": "%",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "color": "#f9a825",
+                "from": 0
+            }
+        ],
+        "min": 0,
+        "max": 100,
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 720,
+        "y": 240,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "p05a00000000010a",
+        "type": "ui-chart",
+        "z": "p05a000000000001",
+        "group": "p05a000000000015",
+        "name": "soil chart",
+        "label": "Soil moisture",
+        "order": 1,
+        "chartType": "line",
+        "category": "topic",
+        "categoryType": "msg",
+        "xAxisLabel": "",
+        "xAxisProperty": "x",
+        "xAxisPropertyType": "property",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "auto",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "%",
+        "yAxisProperty": "y",
+        "yAxisPropertyType": "property",
+        "ymin": "",
+        "ymax": "",
+        "bins": 10,
+        "action": "append",
+        "stackSeries": false,
+        "pointShape": "false",
+        "pointRadius": 2,
+        "showLegend": false,
+        "removeOlder": 72,
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "",
+        "colors": [
+            "#2e7d32",
+            "#FF0000",
+            "#FF7F0E",
+            "#2CA02C",
+            "#A347E1",
+            "#D62728",
+            "#FF9896",
+            "#9467BD",
+            "#C5B0D5"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": 6,
+        "height": 5,
+        "className": "",
+        "interpolation": "linear",
+        "x": 920,
+        "y": 120,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "p05a00000000010b",
+        "type": "ui-chart",
+        "z": "p05a000000000001",
+        "group": "p05a000000000015",
+        "name": "air temp chart",
+        "label": "Air temperature",
+        "order": 2,
+        "chartType": "line",
+        "category": "topic",
+        "categoryType": "msg",
+        "xAxisLabel": "",
+        "xAxisProperty": "x",
+        "xAxisPropertyType": "property",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "auto",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "C",
+        "yAxisProperty": "y",
+        "yAxisPropertyType": "property",
+        "ymin": "",
+        "ymax": "",
+        "bins": 10,
+        "action": "append",
+        "stackSeries": false,
+        "pointShape": "false",
+        "pointRadius": 2,
+        "showLegend": false,
+        "removeOlder": 72,
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "",
+        "colors": [
+            "#c62828",
+            "#FF0000",
+            "#FF7F0E",
+            "#2CA02C",
+            "#A347E1",
+            "#D62728",
+            "#FF9896",
+            "#9467BD",
+            "#C5B0D5"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": 6,
+        "height": 5,
+        "className": "",
+        "interpolation": "linear",
+        "x": 920,
+        "y": 160,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "p05a00000000010c",
+        "type": "ui-chart",
+        "z": "p05a000000000001",
+        "group": "p05a000000000015",
+        "name": "humidity chart",
+        "label": "Humidity",
+        "order": 3,
+        "chartType": "line",
+        "category": "topic",
+        "categoryType": "msg",
+        "xAxisLabel": "",
+        "xAxisProperty": "x",
+        "xAxisPropertyType": "property",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "auto",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "% RH",
+        "yAxisProperty": "y",
+        "yAxisPropertyType": "property",
+        "ymin": "",
+        "ymax": "",
+        "bins": 10,
+        "action": "append",
+        "stackSeries": false,
+        "pointShape": "false",
+        "pointRadius": 2,
+        "showLegend": false,
+        "removeOlder": 72,
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "",
+        "colors": [
+            "#1565c0",
+            "#FF0000",
+            "#FF7F0E",
+            "#2CA02C",
+            "#A347E1",
+            "#D62728",
+            "#FF9896",
+            "#9467BD",
+            "#C5B0D5"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": 6,
+        "height": 5,
+        "className": "",
+        "interpolation": "linear",
+        "x": 920,
+        "y": 200,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "p05a00000000010d",
+        "type": "ui-chart",
+        "z": "p05a000000000001",
+        "group": "p05a000000000015",
+        "name": "light chart",
+        "label": "Light",
+        "order": 4,
+        "chartType": "line",
+        "category": "topic",
+        "categoryType": "msg",
+        "xAxisLabel": "",
+        "xAxisProperty": "x",
+        "xAxisPropertyType": "property",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "auto",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "%",
+        "yAxisProperty": "y",
+        "yAxisPropertyType": "property",
+        "ymin": "",
+        "ymax": "",
+        "bins": 10,
+        "action": "append",
+        "stackSeries": false,
+        "pointShape": "false",
+        "pointRadius": 2,
+        "showLegend": false,
+        "removeOlder": 72,
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "",
+        "colors": [
+            "#f9a825",
+            "#FF0000",
+            "#FF7F0E",
+            "#2CA02C",
+            "#A347E1",
+            "#D62728",
+            "#FF9896",
+            "#9467BD",
+            "#C5B0D5"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": 6,
+        "height": 5,
+        "className": "",
+        "interpolation": "linear",
+        "x": 920,
+        "y": 240,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "p05a000000000102",
+        "type": "ui-text",
+        "z": "p05a000000000001",
+        "group": "p05a000000000013",
+        "order": 2,
+        "width": 6,
+        "height": 1,
+        "name": "last message",
+        "label": "Last message",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 720,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "p05a000000000103",
+        "type": "ui-text",
+        "z": "p05a000000000001",
+        "group": "p05a000000000013",
+        "order": 3,
+        "width": 6,
+        "height": 1,
+        "name": "plant status",
+        "label": "Plant status",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 720,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "p05a000000000104",
+        "type": "ui-text",
+        "z": "p05a000000000001",
+        "group": "p05a000000000013",
+        "order": 4,
+        "width": 6,
+        "height": 1,
+        "name": "counters",
+        "label": "Since Node-RED started",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 720,
+        "y": 380,
+        "wires": []
+    },
+    {
+        "id": "p05a000000000105",
+        "type": "ui-text",
+        "z": "p05a000000000001",
+        "group": "p05a000000000013",
+        "order": 5,
+        "width": 6,
+        "height": 1,
+        "name": "link",
+        "label": "Device",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 720,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "p05a00000000011f",
+        "type": "mqtt in",
+        "z": "p05a000000000001",
+        "name": "status (Last Will)",
+        "topic": "plant/plant-05/status",
+        "qos": "1",
+        "datatype": "utf8",
+        "broker": "p05a000000000020",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 150,
+        "y": 540,
+        "wires": [
+            [
+                "p05a000000000101",
+                "p05a000000000115",
+                "p05a000000000113"
+            ]
+        ]
+    },
+    {
+        "id": "p05a000000000101",
+        "type": "ui-text",
+        "z": "p05a000000000001",
+        "group": "p05a000000000013",
+        "order": 1,
+        "width": 6,
+        "height": 1,
+        "name": "device status",
+        "label": "Connection",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 420,
+        "y": 520,
+        "wires": []
+    },
+    {
+        "id": "p05a000000000115",
+        "type": "function",
+        "z": "p05a000000000001",
+        "name": "offline detector",
+        "func": "// Offline detector. msg.payload is \"online\" or \"offline\" (retained; \"offline\" is the Last Will).\n// Only a CHANGE makes an event, so the retained value we get right after a deploy is silent.\nconst s = String(msg.payload).trim();\nconst prev = context.get('state');\ncontext.set('state', s);\nif (prev === undefined || prev === s) return null;\nreturn { topic: msg.topic, payload: {\n    kind: 'status',\n    text: s === 'offline' ? 'Device OFFLINE' : 'Device back online',\n    detail: 'status topic says \"' + s + '\"',\n    notify: s === 'offline'\n} };\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 580,
+        "wires": [
+            [
+                "p05a000000000114"
+            ]
+        ]
+    },
+    {
+        "id": "p05a000000000120",
+        "type": "mqtt in",
+        "z": "p05a000000000001",
+        "name": "alert",
+        "topic": "plant/plant-05/alert",
+        "qos": "1",
+        "datatype": "auto-detect",
+        "broker": "p05a000000000020",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 110,
+        "y": 660,
+        "wires": [
+            [
+                "p05a000000000116",
+                "p05a000000000113"
+            ]
+        ]
+    },
+    {
+        "id": "p05a000000000116",
+        "type": "function",
+        "z": "p05a000000000001",
+        "name": "alert to event",
+        "func": "// Alert message from the device -> one line for the event list.\nconst a = msg.payload;\nif (!a || typeof a !== 'object' || !a.type) return null;\nreturn { topic: msg.topic, payload: {\n    kind: 'alert',\n    text: a.type + (a.active ? ' raised' : ' cleared'),\n    detail: 'value ' + a.value + ', limit ' + a.threshold,\n    notify: a.active === true\n} };\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 410,
+        "y": 660,
+        "wires": [
+            [
+                "p05a000000000114"
+            ]
+        ]
+    },
+    {
+        "id": "p05a000000000114",
+        "type": "function",
+        "z": "p05a000000000001",
+        "name": "event list",
+        "func": "// Keeps the newest 30 events for the table and pops up a notification for the important ones.\nconst e = msg.payload;\nif (!e || !e.text) return null;\nconst events = flow.get('events') || [];\nevents.unshift({ Time: new Date().toLocaleString(), Event: e.text, Detail: e.detail || '' });\nif (events.length > 30) events.length = 30;\nflow.set('events', events);\nreturn [\n    { payload: events },\n    e.notify ? { payload: e.text + (e.detail ? ' (' + e.detail + ')' : '') } : null\n];\n",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 700,
+        "y": 600,
+        "wires": [
+            [
+                "p05a00000000010e"
+            ],
+            [
+                "p05a00000000010f",
+                "p05a000000000119"
+            ]
+        ]
+    },
+    {
+        "id": "p05a00000000010e",
+        "type": "ui-table",
+        "z": "p05a000000000001",
+        "group": "p05a000000000016",
+        "name": "events table",
+        "label": "",
+        "order": 1,
+        "width": 12,
+        "height": 6,
+        "maxrows": 10,
+        "passthru": false,
+        "autocols": true,
+        "showSearch": false,
+        "deselect": true,
+        "selectionType": "none",
+        "columns": [],
+        "mobileBreakpoint": "sm",
+        "mobileBreakpointType": "defaults",
+        "action": "replace",
+        "className": "",
+        "x": 910,
+        "y": 580,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "p05a00000000010f",
+        "type": "ui-notification",
+        "z": "p05a000000000001",
+        "ui": "p05a000000000010",
+        "position": "top right",
+        "colorDefault": false,
+        "color": "#c62828",
+        "displayTime": "0",
+        "showCountdown": false,
+        "outputs": 1,
+        "allowDismiss": true,
+        "dismissText": "Dismiss",
+        "allowConfirm": false,
+        "confirmText": "Confirm",
+        "raw": false,
+        "className": "",
+        "name": "Alert (stays until dismissed)",
+        "x": 960,
+        "y": 620,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "p05a000000000119",
+        "type": "debug",
+        "z": "p05a000000000001",
+        "name": "events",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 910,
+        "y": 660,
+        "wires": []
+    },
+    {
+        "id": "p05a000000000113",
+        "type": "function",
+        "z": "p05a000000000001",
+        "name": "log line",
+        "func": "// Every message, with the time it ARRIVED, as one JSON line. This file is the evidence for the\n// 72-hour reliability test: tools/analyze_log.py reads it.\nconst dir = env.get('PLANT_LOG_DIR') ||\n    ((env.get('HOME') || env.get('USERPROFILE') || '.') + '/plant-monitor-logs');\nconst now = new Date();\nreturn {\n    filename: dir + '/messages.jsonl',\n    payload: JSON.stringify({ rx: now.toISOString(), rx_ms: now.getTime(), topic: msg.topic, payload: msg.payload })\n};\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 760,
+        "wires": [
+            [
+                "p05a000000000117"
+            ]
+        ]
+    },
+    {
+        "id": "p05a000000000117",
+        "type": "file",
+        "z": "p05a000000000001",
+        "name": "append to messages.jsonl",
+        "filename": "filename",
+        "filenameType": "msg",
+        "appendNewline": true,
+        "createDir": true,
+        "overwriteFile": "false",
+        "encoding": "none",
+        "x": 630,
+        "y": 760,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "p05a000000000123",
+        "type": "inject",
+        "z": "p05a000000000001",
+        "name": "on start",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "0.5",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 120,
+        "y": 940,
+        "wires": [
+            [
+                "p05a000000000121"
+            ]
+        ]
+    },
+    {
+        "id": "p05a000000000121",
+        "type": "function",
+        "z": "p05a000000000001",
+        "name": "start marker",
+        "func": "// Written once when the flows start. It creates the log file on the very first run and marks\n// every restart of Node-RED in the log.\nreturn { topic: 'local/start', arm: true, payload: { kind: 'start', text: 'Node-RED started', detail: 'receiver (re)started', notify: false } };\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 940,
+        "wires": [
+            [
+                "p05a000000000113",
+                "p05a000000000114",
+                "p05a000000000112"
+            ]
+        ]
+    },
+    {
+        "id": "p05a000000000124",
+        "type": "inject",
+        "z": "p05a000000000001",
+        "name": "every minute",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "60",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "1",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 130,
+        "y": 1000,
+        "wires": [
+            [
+                "p05a000000000122"
+            ]
+        ]
+    },
+    {
+        "id": "p05a000000000122",
+        "type": "function",
+        "z": "p05a000000000001",
+        "name": "receiver heartbeat",
+        "func": "// One line a minute. If the laptop sleeps or Node-RED stops, these lines stop too, so a hole in\n// the heartbeat means messages were missed by the RECEIVER, not lost by the device.\nreturn { topic: 'local/heartbeat', payload: 'alive' };\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 410,
+        "y": 1000,
+        "wires": [
+            [
+                "p05a000000000113"
+            ]
+        ]
+    },
+    {
+        "id": "p05a000000000126",
+        "type": "status",
+        "z": "p05a000000000001",
+        "name": "broker link of this dashboard",
+        "scope": [
+            "p05a00000000011e"
+        ],
+        "x": 170,
+        "y": 1060,
+        "wires": [
+            [
+                "p05a000000000125"
+            ]
+        ]
+    },
+    {
+        "id": "p05a000000000125",
+        "type": "function",
+        "z": "p05a000000000001",
+        "name": "broker link change",
+        "func": "// Node-RED's OWN connection to the broker (not the device's). While it is down the dashboard\n// hears nothing, but the heartbeat timer keeps running, so this is logged separately. Messages\n// the device sends during such a hole are lost on the receiver side.\nconst text = String((msg.status && msg.status.text) || '');\nconst state = /(^|[.:])connected$/.test(text) ? 'connected' : 'disconnected';\nconst prev = context.get('state');\ncontext.set('state', state);\nif (prev === state) return null;\nif (prev === undefined && state === 'disconnected') return null;    // still connecting at start-up\nreturn { topic: 'local/mqtt', payload: {\n    kind: 'mqtt', state,\n    text: state === 'connected' ? 'Dashboard connected to the broker' : 'Dashboard LOST its broker connection',\n    detail: 'messages sent meanwhile are not received',\n    notify: state === 'disconnected'\n} };\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 1060,
+        "wires": [
+            [
+                "p05a000000000113",
+                "p05a000000000114"
+            ]
+        ]
+    },
+    {
+        "id": "p05a000000000127",
+        "type": "inject",
+        "z": "p05a000000000001",
+        "name": "on start: reload history",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "3",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 170,
+        "y": 860,
+        "wires": [
+            [
+                "p05a00000000011b"
+            ]
+        ]
+    },
+    {
+        "id": "p05a00000000011b",
+        "type": "function",
+        "z": "p05a000000000001",
+        "name": "log file name",
+        "func": "// Where the log is, for the history reload after a restart.\nconst dir = env.get('PLANT_LOG_DIR') ||\n    ((env.get('HOME') || env.get('USERPROFILE') || '.') + '/plant-monitor-logs');\nreturn { filename: dir + '/messages.jsonl' };\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 860,
+        "wires": [
+            [
+                "p05a00000000011c"
+            ]
+        ]
+    },
+    {
+        "id": "p05a00000000011c",
+        "type": "file in",
+        "z": "p05a000000000001",
+        "name": "read messages.jsonl",
+        "filename": "filename",
+        "filenameType": "msg",
+        "format": "utf8",
+        "chunk": false,
+        "sendError": false,
+        "encoding": "none",
+        "allProps": false,
+        "x": 610,
+        "y": 860,
+        "wires": [
+            [
+                "p05a00000000011a"
+            ]
+        ]
+    },
+    {
+        "id": "p05a00000000011a",
+        "type": "function",
+        "z": "p05a000000000001",
+        "name": "rebuild charts from log",
+        "func": "// After Node-RED restarts the charts are empty. Refill them from the log (last 72 hours).\nconst text = typeof msg.payload === 'string' ? msg.payload : '';\nconst since = Date.now() - 72 * 3600 * 1000;\nconst series = { soil_pct: [], air_temp_c: [], humidity_pct: [], light_pct: [] };\nfor (const line of text.split('\\n')) {\n    if (!line.trim()) continue;\n    let rec;\n    try { rec = JSON.parse(line); } catch (err) { continue; }       // a half-written last line\n    if (!rec || typeof rec !== 'object') continue;\n    const p = rec.payload;\n    if (!p || typeof p !== 'object' || !String(rec.topic).endsWith('/telemetry')) continue;\n    const lateMs = (typeof p.late_s === 'number' && p.late_s > 0) ? p.late_s * 1000 : 0;\n    const x = (typeof p.ts === 'number' && p.ts > 0) ? p.ts * 1000 : rec.rx_ms - lateMs;\n    if (!(x >= since)) continue;\n    for (const key of Object.keys(series)) {\n        if (typeof p[key] === 'number' && isFinite(p[key])) series[key].push({ x, y: p[key] });\n    }\n}\nfor (const key of Object.keys(series)) series[key].sort((a, b) => a.x - b.x);\n// Outputs 1-4: the whole series for each chart. Outputs 5-8: the newest point for each gauge,\n// so the gauges do not sit at 0 until the next message (up to 15 minutes away).\nconst all = (topic, pts) => pts.length ? { topic, payload: pts, action: 'replace' } : null;\nconst last = (topic, pts) => pts.length ? { topic, payload: pts[pts.length - 1] } : null;\nconst names = [['Soil moisture %', series.soil_pct], ['Air temperature C', series.air_temp_c],\n               ['Humidity %', series.humidity_pct], ['Light %', series.light_pct]];\nreturn names.map(([t, pts]) => all(t, pts)).concat(names.map(([t, pts]) => last(t, pts)));\n",
+        "outputs": 8,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 850,
+        "y": 880,
+        "wires": [
+            [
+                "p05a00000000010a"
+            ],
+            [
+                "p05a00000000010b"
+            ],
+            [
+                "p05a00000000010c"
+            ],
+            [
+                "p05a00000000010d"
+            ],
+            [
+                "p05a000000000106"
+            ],
+            [
+                "p05a000000000107"
+            ],
+            [
+                "p05a000000000108"
+            ],
+            [
+                "p05a000000000109"
+            ]
+        ]
+    },
+    {
+        "id": "p05a000000000128",
+        "type": "comment",
+        "z": "p05a000000000001",
+        "name": "Optional: email alert",
+        "info": "Install node-red-node-email (Manage palette), add an e-mail node after 'event list' output 2, and use an app password, never your UCI password. Not included so that no mail credentials are needed to run the flow.",
+        "x": 890,
+        "y": 720,
+        "wires": []
     }
-  },
-  {
-    "id": "a5f0c1d2e3b40012",
-    "type": "ui-page",
-    "name": "Lab 5",
-    "ui": "a5f0c1d2e3b40010",
-    "path": "/lab5",
-    "icon": "cloud",
-    "layout": "grid",
-    "theme": "a5f0c1d2e3b40011",
-    "breakpoints": [
-      {
-        "name": "Default",
-        "px": 0,
-        "cols": 3
-      },
-      {
-        "name": "Tablet",
-        "px": 576,
-        "cols": 6
-      },
-      {
-        "name": "Small Desktop",
-        "px": 768,
-        "cols": 9
-      },
-      {
-        "name": "Desktop",
-        "px": 1024,
-        "cols": 12
-      }
-    ],
-    "order": 1,
-    "className": "",
-    "visible": "true",
-    "disabled": "false"
-  },
-  {
-    "id": "a5f0c1d2e3b40013",
-    "type": "ui-group",
-    "name": "Device T05",
-    "page": "a5f0c1d2e3b40012",
-    "width": 6,
-    "height": 1,
-    "order": 1,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false",
-    "groupType": "default"
-  },
-  {
-    "id": "a5f0c1d2e3b40014",
-    "type": "ui-group",
-    "name": "History",
-    "page": "a5f0c1d2e3b40012",
-    "width": 6,
-    "height": 1,
-    "order": 2,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false",
-    "groupType": "default"
-  },
-  {
-    "id": "a5f0c1d2e3b40021",
-    "type": "tls-config",
-    "name": "Verify broker (system CAs)",
-    "cert": "",
-    "key": "",
-    "ca": "",
-    "certname": "",
-    "keyname": "",
-    "caname": "",
-    "servername": "",
-    "verifyservercert": true,
-    "alpnprotocol": ""
-  },
-  {
-    "id": "a5f0c1d2e3b40020",
-    "type": "mqtt-broker",
-    "name": "HiveMQ Cloud",
-    "broker": "YOUR-CLUSTER-ID.s1.eu.hivemq.cloud",
-    "port": "8883",
-    "tls": "a5f0c1d2e3b40021",
-    "clientid": "",
-    "autoConnect": true,
-    "usetls": true,
-    "protocolVersion": "4",
-    "keepalive": "60",
-    "cleansession": true,
-    "autoUnsubscribe": true,
-    "birthTopic": "",
-    "birthQos": "0",
-    "birthRetain": "false",
-    "birthPayload": "",
-    "birthMsg": {},
-    "closeTopic": "",
-    "closeQos": "0",
-    "closeRetain": "false",
-    "closePayload": "",
-    "closeMsg": {},
-    "willTopic": "",
-    "willQos": "0",
-    "willRetain": "false",
-    "willPayload": "",
-    "willMsg": {},
-    "userProps": "",
-    "sessionExpiry": ""
-  },
-  {
-    "id": "a5f0c1d2e3b40101",
-    "type": "comment",
-    "z": "a5f0c1d2e3b40001",
-    "name": "Before you deploy: read the steps (double-click me)",
-    "info": "1. Replace T05 with your team ID in the two MQTT-in nodes (and in the group name).\n2. Double-click an MQTT-in node, click the pencil next to 'HiveMQ Cloud'.\n   Connection tab: Server = your Cluster URL, Port 8883, 'Use TLS' ticked.\n   Security tab: your HiveMQ username and password.\n3. Deploy. Open http://localhost:1880/dashboard/lab5",
-    "x": 210,
-    "y": 40,
-    "wires": []
-  },
-  {
-    "id": "a5f0c1d2e3b40102",
-    "type": "mqtt in",
-    "z": "a5f0c1d2e3b40001",
-    "name": "telemetry",
-    "topic": "iot/T05/telemetry",
-    "qos": "1",
-    "datatype": "json",
-    "broker": "a5f0c1d2e3b40020",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 150,
-    "y": 120,
-    "wires": [
-      [
-        "a5f0c1d2e3b40109"
-      ]
-    ]
-  },
-  {
-    "id": "a5f0c1d2e3b40109",
-    "type": "debug",
-    "z": "a5f0c1d2e3b40001",
-    "name": "raw telemetry",
-    "active": true,
-    "tosidebar": true,
-    "console": false,
-    "tostatus": false,
-    "complete": "payload",
-    "targetType": "msg",
-    "statusVal": "",
-    "statusType": "auto",
-    "x": 370,
-    "y": 120,
-    "wires": []
-  },
-  {
-    "id": "a5f0c1d2e3b40110",
-    "type": "comment",
-    "z": "a5f0c1d2e3b40001",
-    "name": "TODO: telemetry -> gauge + chart",
-    "info": "Add a function (or change) node that takes msg.payload.temp_c and sends it as msg.payload.\nWire it to a ui-gauge (group 'Device') and a ui-chart (group 'History').\nAdd at least one more value (pressure or knob).",
-    "x": 400,
-    "y": 180,
-    "wires": []
-  },
-  {
-    "id": "a5f0c1d2e3b4010a",
-    "type": "mqtt in",
-    "z": "a5f0c1d2e3b40001",
-    "name": "status (Last Will)",
-    "topic": "iot/T05/status",
-    "qos": "1",
-    "datatype": "utf8",
-    "broker": "a5f0c1d2e3b40020",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 150,
-    "y": 320,
-    "wires": [
-      [
-        "a5f0c1d2e3b4010b",
-        "a5f0c1d2e3b4010c"
-      ]
-    ]
-  },
-  {
-    "id": "a5f0c1d2e3b4010b",
-    "type": "ui-text",
-    "z": "a5f0c1d2e3b40001",
-    "group": "a5f0c1d2e3b40013",
-    "order": 1,
-    "width": 6,
-    "height": 1,
-    "name": "Device status text",
-    "label": "Device status",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": false,
-    "className": "",
-    "value": "payload",
-    "valueType": "msg",
-    "x": 400,
-    "y": 300,
-    "wires": []
-  },
-  {
-    "id": "a5f0c1d2e3b4010c",
-    "type": "function",
-    "z": "a5f0c1d2e3b40001",
-    "name": "offline detector (TODO)",
-    "func": "// TODO (Node-RED): fire an alert when the device goes offline.\n// msg.payload is \"online\" or \"offline\" (topic iot/<TEAM_ID>/status).\n// 1. Remember the previous value with context.get('state') / context.set('state', ...).\n// 2. If the value CHANGED to \"offline\", return { payload: \"ALERT: device offline at <time>\" }.\n//    The notification node shows msg.payload on the dashboard.\n// 3. Otherwise return null (nothing is sent).\n// Optional: also return a message when it changes back to \"online\".\nreturn null;\n",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 400,
-    "y": 360,
-    "wires": [
-      [
-        "a5f0c1d2e3b4010d",
-        "a5f0c1d2e3b4010e"
-      ]
-    ]
-  },
-  {
-    "id": "a5f0c1d2e3b4010d",
-    "type": "ui-notification",
-    "z": "a5f0c1d2e3b40001",
-    "ui": "a5f0c1d2e3b40010",
-    "position": "top right",
-    "colorDefault": false,
-    "color": "#c62828",
-    "displayTime": "0",
-    "showCountdown": false,
-    "outputs": 1,
-    "allowDismiss": true,
-    "dismissText": "Dismiss",
-    "allowConfirm": false,
-    "confirmText": "Confirm",
-    "raw": false,
-    "className": "",
-    "name": "Offline alert (stays until dismissed)",
-    "x": 680,
-    "y": 340,
-    "wires": [
-      []
-    ]
-  },
-  {
-    "id": "a5f0c1d2e3b4010e",
-    "type": "debug",
-    "z": "a5f0c1d2e3b40001",
-    "name": "alerts",
-    "active": true,
-    "tosidebar": true,
-    "console": false,
-    "tostatus": false,
-    "complete": "payload",
-    "targetType": "msg",
-    "statusVal": "",
-    "statusType": "auto",
-    "x": 650,
-    "y": 400,
-    "wires": []
-  },
-  {
-    "id": "a5f0c1d2e3b4010f",
-    "type": "comment",
-    "z": "a5f0c1d2e3b40001",
-    "name": "Optional: email alert",
-    "info": "Install node-red-node-email (Menu > Manage palette), add an 'e-mail' output node, and wire it after 'offline detector'. Use an app password, never your UCI password. Not required for the rubric.",
-    "x": 400,
-    "y": 440,
-    "wires": []
-  }
 ]
