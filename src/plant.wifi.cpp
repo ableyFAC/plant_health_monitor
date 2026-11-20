@@ -6,6 +6,8 @@
 #include <WiFiClientSecure.h>
 #include <PubSubClient.h>
 #include <Preferences.h>
+#include <esp_system.h>
+#include <time.h>
 #include "plant_wifi.h"
 #include "iot_display.h"
 #include "iot_provision.h"
@@ -16,6 +18,16 @@ constexpr uint16_t MQTT_KEEPALIVE_S = 15;
 constexpr uint32_t WIFI_RETRY_MS    = 20000;
 constexpr uint32_t BACKOFF_START_MS = 1000;
 constexpr uint32_t BACKOFF_MAX_MS   = 30000;
+// mqtt.connect() blocks loop() while it resolves the host name, opens the TCP socket, does the
+// TLS handshake and waits for the broker's answer. Worst case is about 50 s: DNS up to ~14 s
+// (fixed in the core), TCP 10 s, TLS 20 s, CONNACK 5 s (setSocketTimeout). That has to stay
+// under the watchdog timeout in main.cpp (90 s); the TLS default alone would be 120 s.
+constexpr uint32_t TCP_CONNECT_TIMEOUT_S   = 10;
+constexpr uint32_t TLS_HANDSHAKE_TIMEOUT_S = 20;
+// The telemetry buffer in main.cpp is 480 bytes; add the topic and the MQTT header.
+constexpr uint16_t MQTT_BUFFER_BYTES = 768;
+// Any time after this (Nov 2023) means NTP has set the clock; before it, the clock is unset.
+constexpr time_t   CLOCK_VALID_AFTER = 1700000000;
 
 // ---------------- State ----------------
 struct Credentials {
@@ -27,18 +39,60 @@ static Credentials creds;
 
 static Preferences prefs;
 static constexpr const char* NVS_NAMESPACE = "plant-mon";   // max 15 chars
+// The boot counter has its own namespace so FORGET (which clears plant-mon) does not reset it.
+static constexpr const char* NVS_STATS_NAMESPACE = "plant-stat";
 
 static WiFiClientSecure net;
 PubSubClient mqtt(net);
 
-const String TOPIC_TELEMETRY = String("iot/") + TEAM_ID + "/plant/telemetry";
-const String TOPIC_STATUS    = String("iot/") + TEAM_ID + "/plant/status";
+const String TOPIC_TELEMETRY = String("plant/") + DEVICE_ID + "/telemetry";
+const String TOPIC_ALERT     = String("plant/") + DEVICE_ID + "/alert";
+const String TOPIC_STATUS    = String("plant/") + DEVICE_ID + "/status";
 static String clientId;
 
 static uint32_t backoffMs   = BACKOFF_START_MS;
 static uint32_t lastMqttTry = 0;
-static uint32_t reconnects  = 0;
+static uint32_t reconnects  = 0;     // successful broker connections since boot (the first one counts)
+static uint32_t wifiDrops   = 0;     // times the Wi-Fi link was lost since boot
+static uint32_t bootCount   = 0;     // from NVS, +1 on every start
 uint32_t pubOk = 0, pubFail = 0;
+
+// ============================================================================================
+// Boot counter, reset reason, clock
+// ============================================================================================
+
+// seq restarts at 1 after every reboot, so the log needs something that tells boots apart.
+static void loadBootCount() {
+  prefs.begin(NVS_STATS_NAMESPACE, false);
+  bootCount = prefs.getUInt("boots", 0) + 1;
+  prefs.putUInt("boots", bootCount);
+  prefs.end();
+}
+
+uint32_t netBootCount() { return bootCount; }
+
+const char* netResetReason() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:   return "poweron";     // power applied, or the EN button
+    case ESP_RST_EXT:       return "external";
+    case ESP_RST_SW:        return "software";    // ESP.restart(): PROVISION / WIFI / FORGET
+    case ESP_RST_PANIC:     return "panic";       // crash (exception)
+    case ESP_RST_INT_WDT:   return "int_wdt";
+    case ESP_RST_TASK_WDT:  return "task_wdt";    // loop() hung and our watchdog fired
+    case ESP_RST_WDT:       return "wdt";
+    case ESP_RST_DEEPSLEEP: return "deepsleep";
+    case ESP_RST_BROWNOUT:  return "brownout";    // supply voltage dipped
+    case ESP_RST_SDIO:      return "sdio";
+    default:                return "unknown";
+  }
+}
+
+uint32_t netEpoch() {
+  const time_t now = time(nullptr);
+  return now > CLOCK_VALID_AFTER ? (uint32_t)now : 0;
+}
+
+uint32_t netMqttConnects() { return reconnects; }
 
 // ============================================================================================
 // Credentials in NVS
@@ -98,6 +152,45 @@ void runProvisioning() {
   printCredentials();
 }
 
+// True if the text has bytes below 0x20 or DEL: what arrow keys and backspace send.
+static bool hasControlChars(const String& text) {
+  for (size_t i = 0; i < text.length(); i++) {
+    const uint8_t c = (uint8_t)text[i];
+    if (c < 0x20 || c == 0x7F) return true;
+  }
+  return false;
+}
+
+// Change only the Wi-Fi network. The MQTT host/username/password stay as they are, so the
+// board can be moved to another network by someone who does not know the broker password.
+// An empty SSID cancels and keeps the old values. Returns true if something was saved.
+bool runWifiProvisioning() {
+  loadCredentials();
+  Serial.println();
+  Serial.println("=== Wi-Fi only ===");
+  Serial.print("Current SSID: "); Serial.println(creds.wifiSsid.length() ? creds.wifiSsid : String("(none)"));
+  String ssid = iotAsk("New Wi-Fi SSID (empty = cancel):");
+  if (ssid.length() == 0) {
+    Serial.println("Cancelled, nothing changed.");
+    return false;
+  }
+  String pass = iotAsk("Wi-Fi password (leave empty for an open network):");
+  // A serial monitor does not edit the line: arrow keys and backspace are sent to the board as
+  // bytes and would be stored as part of the name. Refuse them instead of saving a broken name.
+  if (hasControlChars(ssid) || hasControlChars(pass) || ssid.length() > 32 || pass.length() > 63) {
+    Serial.println("Not saved: the text contains arrow-key or backspace codes, or is too long");
+    Serial.println("(name max 32, password max 63). Type WIFI again and type each value in one go.");
+    Serial.println("If you make a typo, press Enter and start over; do not use backspace or arrows.");
+    return false;
+  }
+  creds.wifiSsid = ssid;
+  creds.wifiPass = pass;
+  saveCredentials();
+  Serial.println("Saved to NVS:");
+  printCredentials();
+  return true;
+}
+
 // ============================================================================================
 // MQTT over TLS
 // ============================================================================================
@@ -107,10 +200,12 @@ static void configureMqtt() {
   // !!! verified, so we cannot be sure we are talking to the real broker.
   // !!! Fine for a class project; for production use net.setCACert(<root CA>).
   net.setInsecure();
+  net.setTimeout(TCP_CONNECT_TIMEOUT_S);                // seconds (WiFiClientSecure, not Stream)
+  net.setHandshakeTimeout(TLS_HANDSHAKE_TIMEOUT_S);     // default is 120 s, longer than the watchdog
   mqtt.setServer(creds.mqttHost.c_str(), MQTT_PORT);   // keeps the pointer: don't change mqttHost later
   mqtt.setKeepAlive(MQTT_KEEPALIVE_S);
   mqtt.setSocketTimeout(5);
-  mqtt.setBufferSize(512);
+  mqtt.setBufferSize(MQTT_BUFFER_BYTES);
 }
 
 static const char* mqttStateText(int s) {
@@ -145,8 +240,12 @@ static void maintainWiFi() {
   static uint32_t lastBegin = 0;
   static bool started = false, wasUp = false;
   const bool up = (WiFi.status() == WL_CONNECTED);
-  if (up && !wasUp) { Serial.print("Wi-Fi: connected, IP "); Serial.println(WiFi.localIP()); }
-  if (!up && wasUp) Serial.println("Wi-Fi: connection lost");
+  if (up && !wasUp) {
+    Serial.print("Wi-Fi: connected, IP "); Serial.println(WiFi.localIP());
+    // Start (or restart) NTP. UTC, no daylight saving: "ts" in the messages is Unix time.
+    configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+  }
+  if (!up && wasUp) { Serial.println("Wi-Fi: connection lost"); wifiDrops++; }
   wasUp = up;
   if (!up && (!started || millis() - lastBegin >= WIFI_RETRY_MS)) {
     started = true;
@@ -175,18 +274,23 @@ static void maintainMqtt() {
 // ============================================================================================
 
 void netSetup() {
+  loadBootCount();
+  Serial.print("Boot #"); Serial.print(bootCount);
+  Serial.print(", reset reason: "); Serial.println(netResetReason());
+
   // Unique client id
   uint64_t chip = ESP.getEfuseMac();
   char idbuf[40];
   snprintf(idbuf, sizeof idbuf, "plant-%s-%08lX", TEAM_ID, (unsigned long)(chip & 0xFFFFFFFF));
   clientId = idbuf;
 
-  // Startup window: 3 s to type PROVISION or FORGET.
-  Serial.println("Type PROVISION (new credentials) or FORGET (erase) within 3 s...");
-  iotDisplayLines("Plant monitor", "PROVISION/FORGET?", "(3 s, Serial)");
+  // Startup window: 3 s to type PROVISION, WIFI or FORGET.
+  Serial.println("Type PROVISION (new credentials), WIFI (Wi-Fi only) or FORGET (erase) within 3 s...");
+  iotDisplayLines("Plant monitor", "PROVISION/WIFI/", "FORGET? (3 s, Serial)");
   String cmd = iotReadLine(3000);
   cmd.toUpperCase();
   if (cmd == "FORGET") forgetCredentials();
+  if (cmd == "WIFI") runWifiProvisioning();
 
   bool haveCreds = loadCredentials();
   if (cmd == "PROVISION" || !haveCreds) {
@@ -218,7 +322,12 @@ void printNetStatus() {
   Serial.print("  Wi-Fi: "); Serial.println(wifiUp() ? "connected" : "down");
   Serial.print("  MQTT : "); Serial.println(mqttStateText(mqtt.state()));
   Serial.print("  published ok/failed: "); Serial.print(pubOk); Serial.print("/"); Serial.print(pubFail);
-  Serial.print("  reconnects: "); Serial.println(reconnects);
+  Serial.print("  broker connects: "); Serial.print(reconnects);
+  Serial.print("  Wi-Fi drops: "); Serial.println(wifiDrops);
+  Serial.print("  boot #"); Serial.print(bootCount);
+  Serial.print("  last reset: "); Serial.print(netResetReason());
+  Serial.print("  clock (Unix): ");
+  if (netEpoch()) Serial.println(netEpoch()); else Serial.println("not set yet");
 }
 
 // A clean DISCONNECT does NOT trigger the Last Will, so publish "offline" ourselves first.
