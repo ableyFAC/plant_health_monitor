@@ -3,3 +3,18 @@
 .vscode/c_cpp_properties.json
 .vscode/launch.json
 .vscode/ipch
+
+# Secrets and local files: never commit these
+secrets.h
+.env
+flows_cred.json
+*_cred.json
+.config.*.json
+
+# Logs from the dashboard (the 72-hour evidence is kept outside the repo by default)
+plant-monitor-logs/
+*.jsonl
+
+# OS and editor files
+.DS_Store
+__pycache__/
