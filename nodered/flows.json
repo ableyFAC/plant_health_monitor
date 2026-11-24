@@ -345,7 +345,7 @@
             },
             {
                 "color": "#2e7d32",
-                "from": 21
+                "from": 17
             },
             {
                 "color": "#1565c0",
@@ -441,7 +441,7 @@
             },
             {
                 "color": "#2e7d32",
-                "from": 60
+                "from": 30
             },
             {
                 "color": "#1565c0",
@@ -931,7 +931,8 @@
         "wires": [
             [
                 "p05a000000000116",
-                "p05a000000000113"
+                "p05a000000000113",
+                "p05a000000000129"
             ]
         ]
     },
@@ -1323,10 +1324,71 @@
         "id": "p05a000000000128",
         "type": "comment",
         "z": "p05a000000000001",
-        "name": "Optional: email alert",
-        "info": "Install node-red-node-email (Manage palette), add an e-mail node after 'event list' output 2, and use an app password, never your UCI password. Not included so that no mail credentials are needed to run the flow.",
-        "x": 890,
-        "y": 720,
+        "name": "Phone push: set NTFY_TOPIC (double-click me)",
+        "info": "Sends a notification to a phone when the soil is dry.\n\n1. Install the ntfy app on the phone (ntfy.sh) and subscribe to a topic with a long random name.\n2. Start Node-RED with that name in the environment:  NTFY_TOPIC=<your topic> node-red\n3. Pull the soil sensor out of the soil. The phone gets 'Your plant needs water.'\n\nThe topic is not stored in the flow because it works like a password. Without NTFY_TOPIC nothing is sent. The number under the 'push result' node is the HTTP status: 200 means ntfy accepted it.",
+        "x": 1110,
+        "y": 710,
+        "wires": []
+    },
+    {
+        "id": "p05a000000000129",
+        "type": "function",
+        "z": "p05a000000000001",
+        "name": "phone push (ntfy)",
+        "func": "// Phone notification for the alerts a person has to act on, sent through ntfy.sh.\n//\n// The ntfy topic works like a password: anyone who knows it can read these notifications and\n// send fake ones. So it is not stored in this flow. Start Node-RED with the environment\n// variable NTFY_TOPIC set to your topic. Without it this node sends nothing.\nconst topic = env.get('NTFY_TOPIC');\nif (!topic) return null;\n\nconst a = msg.payload;\nif (!a || typeof a !== 'object' || a.active !== true) return null;    // only when an alert is raised\n\n// Only the alerts worth a phone buzz. too_dark is left out on purpose: it is raised every night.\nconst TEXT = { soil_dry: 'Your plant needs water.' };\nconst text = TEXT[a.type];\nif (!text) return null;\n\nconst detail = (typeof a.value === 'number' && isFinite(a.value))\n    ? ' Soil moisture is ' + a.value.toFixed(0) + ' %.' : '';\nreturn {\n    method: 'POST',\n    url: 'https://ntfy.sh/' + encodeURIComponent(topic),\n    headers: { 'Title': 'Plant monitor', 'Tags': 'seedling', 'Priority': 'high' },\n    payload: text + detail\n};\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 710,
+        "wires": [
+            [
+                "p05a00000000012a"
+            ]
+        ]
+    },
+    {
+        "id": "p05a00000000012a",
+        "type": "http request",
+        "z": "p05a000000000001",
+        "name": "send to ntfy.sh",
+        "method": "use",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 650,
+        "y": 710,
+        "wires": [
+            [
+                "p05a00000000012b"
+            ]
+        ]
+    },
+    {
+        "id": "p05a00000000012b",
+        "type": "debug",
+        "z": "p05a000000000001",
+        "name": "push result",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "statusCode",
+        "targetType": "msg",
+        "statusVal": "statusCode",
+        "statusType": "msg",
+        "x": 850,
+        "y": 710,
         "wires": []
     }
 ]
