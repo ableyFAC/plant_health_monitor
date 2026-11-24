@@ -19,7 +19,7 @@ void netLoop();             // call every pass of loop(): keeps Wi-Fi and MQTT c
 bool wifiUp();
 void printNetStatus();      // used by the STATUS command
 void goOfflineCleanly();    // publish "offline" and disconnect (before a planned reboot)
-void forgetCredentials();   // FORGET command
+void forgetCredentials();   // FORGET command, after the user answered YES
 void runProvisioning();     // PROVISION command
 bool runWifiProvisioning(); // WIFI command: new SSID/password only, MQTT settings kept
  

@@ -6,7 +6,7 @@
 #include "Adafruit_SHT4x.h"
 #include "iot_common.h"          // also pulls in iot_pins.h
 #include "iot_display.h"
-#include "plant_wifi.h"           // Wi-Fi + MQTT + credentials (plant_net.cpp)
+#include "plant_wifi.h"           // Wi-Fi + MQTT + credentials (plant.wifi.cpp)
 #include "plant_logic.h"         // conversions, alert limits, JSON, offline queue (lib/plant_logic)
 
 // Plant monitor + MQTT over TLS (EMQX Cloud) -> Node-RED
@@ -21,7 +21,7 @@
 //
 // Secrets are typed once in the Serial Monitor (115200, "Newline") and stored in NVS.
 // Startup: PROVISION, WIFI or FORGET within 3 s.
-// Running: HELP, STATUS, PUB, FAST, WIFI, PROVISION, FORGET
+// Running: HELP, STATUS, PUB, FAST, WIFI, PROVISION, FORGET (asks YES or NO before erasing)
 //
 // Libraries: Adafruit seesaw, Adafruit SHT4x, PubSubClient, Adafruit SSD1306, Adafruit GFX.
 // NOTE: with Wi-Fi on, only ADC1 pins (GPIO32-39) work for analogRead. GPIO34 is fine.
@@ -35,7 +35,10 @@
 //   Alerts do not wait for the period: the limits are checked on every 5 s reading.
 constexpr uint32_t PERIOD_NORMAL_MS = 15UL * 60UL * 1000UL;
 constexpr uint32_t PERIOD_FAST_MS   = 10000;
-constexpr uint32_t PRINT_MS         = 5000;    // sensor read + alert check + Serial + OLED
+constexpr uint32_t CHECK_MS         = 5000;    // sensor read + alert check + OLED
+// The readings are printed less often than they are checked, so the serial monitor stays
+// readable while someone types a command. An alert that changes is still printed at once.
+constexpr uint32_t PRINT_MS         = 15000;
 
 // Sending what is waiting in the queue: one message per pass, a short pause between messages so
 // a long backlog does not block loop(), and a longer pause after a failed publish.
@@ -58,7 +61,7 @@ const uint16_t SOIL_READ_FAILED = 65535;   // what the seesaw library returns wh
 const uint8_t LED_PIN    = IoTPins::LED_1;    // red LED (GPIO2, also the blue LED on the board)
 const uint8_t BUZZER_PIN = IoTPins::BUZZER;   // passive buzzer (GPIO27)
 
-// Alert limits. The numbers are the team's generic house-plant limits and live in
+// Alert limits. The numbers are the team's house-plant limits and live in
 // lib/plant_logic/plant_logic.h (struct Thresholds); sources are in the README.
 const plant::Thresholds LIMITS;
 
@@ -349,7 +352,7 @@ void drawReading(const Reading& r)
 void printHelp() 
 {
   Serial.println("Commands: HELP | STATUS | PUB (reading now) | FAST (10 s / 15 min period) | "
-                 "WIFI (change Wi-Fi only) | PROVISION | FORGET");
+                 "WIFI (change Wi-Fi only) | PROVISION | FORGET (erase settings, asks first)");
 }
 
 // PROVISION and WIFI wait for a person to type, which can take longer than the watchdog allows.
@@ -364,12 +367,35 @@ void resumeWatchdog()
   esp_task_wdt_add(NULL);
 }
 
+// FORGET asks before it erases. While it waits for the answer the readings are not printed,
+// so the question stays on the screen. Everything else keeps running (sensors, alerts, MQTT),
+// and the question gives up after CONFIRM_TIMEOUT_MS: typing FORGET and walking away cannot
+// stop the device or leave it silent.
+constexpr uint32_t CONFIRM_TIMEOUT_MS = 30000;
+bool forgetPending = false;
+uint32_t forgetAskedMs = 0;
+
 void handleCommand(String line) 
 {
   line.trim();
   line.toUpperCase();
   if (line.length() == 0)
   {
+    return;
+  }
+  if (forgetPending)
+  {
+    // This line is the answer to "Type YES to erase". Anything that is not YES cancels.
+    forgetPending = false;
+    if (line == "YES" || line == "FORGET YES")
+    {
+      goOfflineCleanly();
+      forgetCredentials();
+      Serial.println("Rebooting...");
+      ESP.restart();
+      return;
+    }
+    Serial.println("Cancelled, nothing was erased.");
     return;
   }
   if (line == "HELP")
@@ -408,12 +434,16 @@ void handleCommand(String line)
     return;
   }
   if (line == "FORGET")
-  { 
-    goOfflineCleanly(); 
-    forgetCredentials(); 
-    Serial.println("Rebooting..."); 
-    ESP.restart(); 
-    return; 
+  {
+    // Erasing takes the device offline until someone types the credentials in again, so one
+    // word typed by accident (or by whoever plugs in) must not be enough.
+    forgetPending = true;
+    forgetAskedMs = millis();
+    Serial.println();
+    Serial.println("This erases the stored Wi-Fi and MQTT settings. The device then stays offline");
+    Serial.println("until they are typed in again.");
+    Serial.println("Type YES to erase, or NO to cancel. No answer in 30 s also cancels.");
+    return;
   }
   if (line == "WIFI")
   {
@@ -471,7 +501,7 @@ void setup()
   if (!beginSoilSensor()) Serial.println("Soil sensor NOT found. Check wiring and address.");
   if (!beginAirSensor())  Serial.println("SHT40 NOT found. Check wiring (address 0x44).");
 
-  netSetup();                   // credentials + Wi-Fi + MQTT (plant_net.cpp)
+  netSetup();                   // credentials + Wi-Fi + MQTT (plant.wifi.cpp)
 
   // Start the watchdog only now: netSetup() may sit in provisioning, waiting for a person.
   // From here on, loop() must call esp_task_wdt_reset() at least every WDT_TIMEOUT_S seconds,
@@ -489,13 +519,20 @@ void loop()
   netLoop();                    // keeps Wi-Fi and MQTT connected
   retryMissingSensors();
 
-  static uint32_t lastPrint = 0;
-  if (iotEvery(PRINT_MS, lastPrint)) 
+  static uint32_t lastCheck = 0;
+  if (iotEvery(CHECK_MS, lastCheck)) 
   {
     latest = readSensors();
     updateAlerts(latest);
-    printReading(latest);
     drawReading(latest);
+    static uint32_t lastPrint = 0;
+    if (!forgetPending && iotEvery(PRINT_MS, lastPrint)) printReading(latest);
+  }
+
+  if (forgetPending && millis() - forgetAskedMs >= CONFIRM_TIMEOUT_MS)
+  {
+    forgetPending = false;
+    Serial.println("No answer, nothing was erased.");
   }
 
   // First reading right after boot (so a restart shows up in the log at once), then every period.

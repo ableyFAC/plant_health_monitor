@@ -9,6 +9,7 @@
 #include <esp_system.h>
 #include <time.h>
 #include "plant_wifi.h"
+#include "broker_ca.h"           // BROKER_ROOT_CA_PEM: the root CA the broker's certificate must chain to
 #include "iot_display.h"
 #include "iot_provision.h"
 
@@ -168,7 +169,6 @@ bool runWifiProvisioning() {
   loadCredentials();
   Serial.println();
   Serial.println("=== Wi-Fi only ===");
-  Serial.print("Current SSID: "); Serial.println(creds.wifiSsid.length() ? creds.wifiSsid : String("(none)"));
   String ssid = iotAsk("New Wi-Fi SSID (empty = cancel):");
   if (ssid.length() == 0) {
     Serial.println("Cancelled, nothing changed.");
@@ -186,8 +186,10 @@ bool runWifiProvisioning() {
   creds.wifiSsid = ssid;
   creds.wifiPass = pass;
   saveCredentials();
+  // Show only what was just typed. The MQTT host and username stay hidden: WIFI needs no login.
   Serial.println("Saved to NVS:");
-  printCredentials();
+  Serial.print("  Wi-Fi SSID    : "); Serial.println(creds.wifiSsid);
+  Serial.print("  Wi-Fi password: "); Serial.println(iotMasked(creds.wifiPass));
   return true;
 }
 
@@ -196,10 +198,12 @@ bool runWifiProvisioning() {
 // ============================================================================================
 
 static void configureMqtt() {
-  // !!! WARNING: setInsecure() = traffic is ENCRYPTED but the broker's certificate is NOT
-  // !!! verified, so we cannot be sure we are talking to the real broker.
-  // !!! Fine for a class project; for production use net.setCACert(<root CA>).
-  net.setInsecure();
+  // Verify the broker. The TLS handshake only succeeds if the broker's certificate chains to
+  // this root CA and was issued for the host name we connect to. Without this line the link is
+  // still encrypted, but anyone who can answer in the broker's place (fake access point, DNS
+  // spoofing) gets our MQTT username and password. With a wrong or fake certificate the
+  // connection now fails with state -2 instead.
+  net.setCACert(BROKER_ROOT_CA_PEM);
   net.setTimeout(TCP_CONNECT_TIMEOUT_S);                // seconds (WiFiClientSecure, not Stream)
   net.setHandshakeTimeout(TLS_HANDSHAKE_TIMEOUT_S);     // default is 120 s, longer than the watchdog
   mqtt.setServer(creds.mqttHost.c_str(), MQTT_PORT);   // keeps the pointer: don't change mqttHost later
@@ -212,7 +216,7 @@ static const char* mqttStateText(int s) {
   switch (s) {
     case MQTT_CONNECTION_TIMEOUT:      return "-4 CONNECTION_TIMEOUT (no answer: host/port/firewall?)";
     case MQTT_CONNECTION_LOST:         return "-3 CONNECTION_LOST (network dropped)";
-    case MQTT_CONNECT_FAILED:          return "-2 CONNECT_FAILED (TCP/TLS failed: host name? Wi-Fi blocks 8883?)";
+    case MQTT_CONNECT_FAILED:          return "-2 CONNECT_FAILED (TCP/TLS failed: host name? Wi-Fi blocks 8883? broker certificate not accepted?)";
     case MQTT_DISCONNECTED:            return "-1 DISCONNECTED";
     case MQTT_CONNECTED:               return "0 CONNECTED";
     case MQTT_CONNECT_BAD_PROTOCOL:    return "1 BAD_PROTOCOL";
@@ -225,8 +229,8 @@ static const char* mqttStateText(int s) {
 }
 
 static bool mqttConnect() {
-  Serial.print("MQTT: connecting to "); Serial.print(creds.mqttHost);
-  Serial.print(":"); Serial.print(MQTT_PORT); Serial.print(" as "); Serial.println(clientId);
+  // The host name and client id are not printed: anyone can read this console over USB.
+  Serial.print("MQTT: connecting to the broker on port "); Serial.println(MQTT_PORT);
   // Last Will: the broker publishes retained "offline" if we disappear.
   if (!mqtt.connect(clientId.c_str(), creds.mqttUser.c_str(), creds.mqttPass.c_str(),
                     TOPIC_STATUS.c_str(), 1, true, "offline")) {
@@ -250,7 +254,7 @@ static void maintainWiFi() {
   if (!up && (!started || millis() - lastBegin >= WIFI_RETRY_MS)) {
     started = true;
     lastBegin = millis();
-    Serial.print("Wi-Fi: connecting to "); Serial.println(creds.wifiSsid);
+    Serial.println("Wi-Fi: connecting...");
     WiFi.begin(creds.wifiSsid.c_str(), creds.wifiPass.c_str());
   }
 }
@@ -270,7 +274,7 @@ static void maintainMqtt() {
 }
 
 // ============================================================================================
-// Public functions (declared in plant_net.h)
+// Public functions (declared in plant_wifi.h)
 // ============================================================================================
 
 void netSetup() {
@@ -289,7 +293,16 @@ void netSetup() {
   iotDisplayLines("Plant monitor", "PROVISION/WIFI/", "FORGET? (3 s, Serial)");
   String cmd = iotReadLine(3000);
   cmd.toUpperCase();
-  if (cmd == "FORGET") forgetCredentials();
+  if (cmd == "FORGET") {
+    // Same question as the FORGET command while running: one word must not be enough to erase.
+    // Waiting here is fine, the watchdog is only started after netSetup().
+    Serial.println("This erases the stored Wi-Fi and MQTT settings.");
+    Serial.println("Type YES to erase, or NO to cancel. No answer in 30 s also cancels.");
+    String answer = iotReadLine(30000);
+    answer.toUpperCase();
+    if (answer == "YES" || answer == "FORGET YES") forgetCredentials();
+    else Serial.println("Cancelled, nothing was erased.");
+  }
   if (cmd == "WIFI") runWifiProvisioning();
 
   bool haveCreds = loadCredentials();
@@ -298,10 +311,15 @@ void netSetup() {
     iotDisplayLines("Plant monitor", "Provisioning:", "use Serial Monitor");
     runProvisioning();
   } else {
-    Serial.println("Credentials loaded from NVS:");
-    printCredentials();
+    // Only say that they are there. The Wi-Fi name, broker host and username are not printed,
+    // because this text appears every time someone opens the serial monitor.
+    Serial.println("Credentials loaded from NVS.");
   }
 
+  // Keep the Wi-Fi driver from saving its own copy of the SSID and password in flash
+  // (namespace nvs.net80211). This only stops new copies: one saved by older firmware stays
+  // there until the NVS partition is erased from the laptop (see the README).
+  WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
   configureMqtt();
 }
@@ -317,8 +335,8 @@ bool wifiUp() {
 }
 
 void printNetStatus() {
-  Serial.print("Team "); Serial.print(TEAM_ID); Serial.print("  client id "); Serial.println(clientId);
-  printCredentials();
+  // No Wi-Fi name, broker host, username or client id here: STATUS needs no login.
+  Serial.print("Team "); Serial.println(TEAM_ID);
   Serial.print("  Wi-Fi: "); Serial.println(wifiUp() ? "connected" : "down");
   Serial.print("  MQTT : "); Serial.println(mqttStateText(mqtt.state()));
   Serial.print("  published ok/failed: "); Serial.print(pubOk); Serial.print("/"); Serial.print(pubFail);
