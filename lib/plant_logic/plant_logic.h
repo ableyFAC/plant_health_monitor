@@ -46,15 +46,26 @@ struct Reading {
 // Generic house-plant limits (sources are listed in the README).
 // Each alert turns on when the reading passes its limit and turns off only after the reading
 // comes back by the hysteresis margin, so a value sitting on the limit does not flap.
+//
+// Temperature follows the sources. Soil, humidity and light were set from what this device
+// actually measured on 2026-11-23, because with the first values (soil 21 %, humidity 60 %,
+// light 500 fc) those alerts were on all the time with a watered plant in a normal room:
+//   humidity: the room read 49-52 %, which is ordinary indoor air, so "dry" now means 30 %.
+//   light:    the foot-candle value is an estimate from a photoresistor and reads far lower
+//             than a real light meter. Lit room 2.9, sensor covered by a hand 0.6, phone
+//             flashlight on it = ADC full scale. The limits are in those sensor units.
+//   soil:     dry soil read 15 %. After watering it read 27 %, and about 20 % once the water
+//             had settled. The first limit (21 %) was above that, so the alert never went
+//             away. 17 % raises below the settled value and clears at 19 %, still under it.
 struct Thresholds {
   float tooHotF     = 90.0f;     // air temperature, Fahrenheit
   float tooColdF    = 50.0f;
-  float humidLow    = 60.0f;     // relative humidity, %
+  float humidLow    = 30.0f;     // relative humidity, %
   float humidHigh   = 70.0f;
-  float soilDryPct  = 21.0f;     // soil moisture, % of the dry..wet range
+  float soilDryPct  = 17.0f;     // soil moisture, % of the dry..wet range
   float soilWetPct  = 40.0f;
-  float darkFc      = 500.0f;    // light, foot candles
-  float brightFc    = 10000.0f;
+  float darkFc      = 1.0f;      // light, estimated foot candles (see above)
+  float brightFc    = 100.0f;    // about 95 % of the ADC range: direct strong light
 
   float tempHystF     = 1.0f;
   float humidHyst     = 2.0f;

@@ -16,10 +16,10 @@ static Reading healthyReading() {
   Reading r;
   r.soilOk = true;
   r.airOk = true;
-  r.soilPct = 30.0f;      // between 21 and 40
+  r.soilPct = 30.0f;      // between 17 and 40
   r.airTempC = 22.0f;     // 71.6 F, between 50 and 90
-  r.humidity = 65.0f;     // between 60 and 70
-  r.lightFc = 1000.0f;    // between 500 and 10000
+  r.humidity = 50.0f;     // between 30 and 70
+  r.lightFc = 10.0f;      // between 1 and 100 (estimated foot candles)
   return r;
 }
 
@@ -113,36 +113,36 @@ void test_each_alert_fires_on_its_own() {
   TEST_ASSERT_EQUAL_UINT8(alertBitMask(ALERT_SOIL_DRY), evaluateAlerts(r, t, 0));
   r = healthyReading(); r.soilPct = 60.0f;
   TEST_ASSERT_EQUAL_UINT8(alertBitMask(ALERT_SOIL_WET), evaluateAlerts(r, t, 0));
-  r = healthyReading(); r.humidity = 40.0f;
+  r = healthyReading(); r.humidity = 20.0f;
   TEST_ASSERT_EQUAL_UINT8(alertBitMask(ALERT_AIR_DRY), evaluateAlerts(r, t, 0));
   r = healthyReading(); r.humidity = 85.0f;
   TEST_ASSERT_EQUAL_UINT8(alertBitMask(ALERT_AIR_HUMID), evaluateAlerts(r, t, 0));
-  r = healthyReading(); r.lightFc = 20.0f;
+  r = healthyReading(); r.lightFc = 0.5f;
   TEST_ASSERT_EQUAL_UINT8(alertBitMask(ALERT_TOO_DARK), evaluateAlerts(r, t, 0));
-  r = healthyReading(); r.lightFc = 20000.0f;
+  r = healthyReading(); r.lightFc = 500.0f;
   TEST_ASSERT_EQUAL_UINT8(alertBitMask(ALERT_TOO_BRIGHT), evaluateAlerts(r, t, 0));
 }
 
 void test_limit_itself_counts_as_alert() {
   Reading r = healthyReading();
-  r.soilPct = 21.0f;
+  r.soilPct = 17.0f;
   TEST_ASSERT_TRUE(has(evaluateAlerts(r, Thresholds(), 0), ALERT_SOIL_DRY));
-  r.soilPct = 21.1f;
+  r.soilPct = 17.1f;
   TEST_ASSERT_FALSE(has(evaluateAlerts(r, Thresholds(), 0), ALERT_SOIL_DRY));
 }
 
 void test_hysteresis_stops_flapping() {
-  const Thresholds t;                       // soil dry at 21 %, margin 2 %
+  const Thresholds t;                       // soil dry at 17 %, margin 2 %
   Reading r = healthyReading();
   uint8_t mask = 0;
 
-  r.soilPct = 20.0f; mask = evaluateAlerts(r, t, mask);
+  r.soilPct = 16.0f; mask = evaluateAlerts(r, t, mask);
   TEST_ASSERT_TRUE(has(mask, ALERT_SOIL_DRY));     // crossed the limit: on
-  r.soilPct = 22.0f; mask = evaluateAlerts(r, t, mask);
-  TEST_ASSERT_TRUE(has(mask, ALERT_SOIL_DRY));     // back above 21 but inside the margin: still on
-  r.soilPct = 23.5f; mask = evaluateAlerts(r, t, mask);
-  TEST_ASSERT_FALSE(has(mask, ALERT_SOIL_DRY));    // above 21 + 2: off
-  r.soilPct = 22.0f; mask = evaluateAlerts(r, t, mask);
+  r.soilPct = 18.0f; mask = evaluateAlerts(r, t, mask);
+  TEST_ASSERT_TRUE(has(mask, ALERT_SOIL_DRY));     // back above 17 but inside the margin: still on
+  r.soilPct = 19.5f; mask = evaluateAlerts(r, t, mask);
+  TEST_ASSERT_FALSE(has(mask, ALERT_SOIL_DRY));    // above 17 + 2: off
+  r.soilPct = 18.0f; mask = evaluateAlerts(r, t, mask);
   TEST_ASSERT_FALSE(has(mask, ALERT_SOIL_DRY));    // inside the margin again, but it was off: stays off
 }
 
@@ -158,6 +158,59 @@ void test_hysteresis_on_upper_limit() {
   TEST_ASSERT_FALSE(has(mask, ALERT_AIR_HUMID));
 }
 
+void test_humidity_and_light_limits_count_as_alert() {
+  const Thresholds t;
+  Reading r = healthyReading();
+  r.humidity = t.humidLow;                  // exactly 30 %
+  TEST_ASSERT_TRUE(has(evaluateAlerts(r, t, 0), ALERT_AIR_DRY));
+  r.humidity = t.humidLow + 0.1f;
+  TEST_ASSERT_FALSE(has(evaluateAlerts(r, t, 0), ALERT_AIR_DRY));
+
+  r = healthyReading();
+  r.lightFc = t.darkFc;                     // exactly 1 fc
+  TEST_ASSERT_TRUE(has(evaluateAlerts(r, t, 0), ALERT_TOO_DARK));
+  r.lightFc = t.darkFc + 0.01f;
+  TEST_ASSERT_FALSE(has(evaluateAlerts(r, t, 0), ALERT_TOO_DARK));
+  r.lightFc = t.brightFc;                   // exactly 100 fc
+  TEST_ASSERT_TRUE(has(evaluateAlerts(r, t, 0), ALERT_TOO_BRIGHT));
+  r.lightFc = t.brightFc - 0.1f;
+  TEST_ASSERT_FALSE(has(evaluateAlerts(r, t, 0), ALERT_TOO_BRIGHT));
+}
+
+void test_light_hysteresis_is_a_fraction_of_the_limit() {
+  const Thresholds t;
+  Reading r = healthyReading();
+  uint8_t mask = 0;
+
+  r.lightFc = t.darkFc * 0.5f; mask = evaluateAlerts(r, t, mask);
+  TEST_ASSERT_TRUE(has(mask, ALERT_TOO_DARK));
+  r.lightFc = t.darkFc * (1.0f + t.lightHystFrac * 0.5f); mask = evaluateAlerts(r, t, mask);
+  TEST_ASSERT_TRUE(has(mask, ALERT_TOO_DARK));      // above the limit but inside the margin
+  r.lightFc = t.darkFc * (1.0f + t.lightHystFrac * 2.0f); mask = evaluateAlerts(r, t, mask);
+  TEST_ASSERT_FALSE(has(mask, ALERT_TOO_DARK));     // past the margin
+
+  r.lightFc = t.brightFc * 2.0f; mask = evaluateAlerts(r, t, mask);
+  TEST_ASSERT_TRUE(has(mask, ALERT_TOO_BRIGHT));
+  r.lightFc = t.brightFc * (1.0f - t.lightHystFrac * 0.5f); mask = evaluateAlerts(r, t, mask);
+  TEST_ASSERT_TRUE(has(mask, ALERT_TOO_BRIGHT));
+  r.lightFc = t.brightFc * (1.0f - t.lightHystFrac * 2.0f); mask = evaluateAlerts(r, t, mask);
+  TEST_ASSERT_FALSE(has(mask, ALERT_TOO_BRIGHT));
+}
+
+void test_measured_adc_readings_give_the_expected_light_state() {
+  // The light limits are in the photoresistor's own units, so tie them to the raw ADC values
+  // measured on 2026-11-23. If the divider constants change, this fails instead of the alerts
+  // silently moving.
+  const Thresholds t;
+  Reading r = healthyReading();
+  r.lightFc = lightRawToFootCandles(2435);          // lit room
+  TEST_ASSERT_EQUAL_UINT8(0, evaluateAlerts(r, t, 0));
+  r.lightFc = lightRawToFootCandles(1390);          // sensor covered by a hand
+  TEST_ASSERT_EQUAL_UINT8(alertBitMask(ALERT_TOO_DARK), evaluateAlerts(r, t, 0));
+  r.lightFc = lightRawToFootCandles(4095);          // phone flashlight: ADC full scale
+  TEST_ASSERT_EQUAL_UINT8(alertBitMask(ALERT_TOO_BRIGHT), evaluateAlerts(r, t, 0));
+}
+
 void test_missing_sensor_raises_nothing() {
   Reading r = healthyReading();
   r.soilOk = false; r.soilPct = 0.0f;       // would be "dry" if it were trusted
@@ -170,7 +223,7 @@ void test_failed_read_keeps_the_alert_state() {
   // One failed I2C read must not clear an active alert (and re-raise it 5 s later).
   Reading r = healthyReading();
   r.soilPct = 5.0f;
-  r.humidity = 40.0f;
+  r.humidity = 20.0f;
   uint8_t mask = evaluateAlerts(r, Thresholds(), 0);
   TEST_ASSERT_TRUE(has(mask, ALERT_SOIL_DRY));
   TEST_ASSERT_TRUE(has(mask, ALERT_AIR_DRY));
@@ -187,10 +240,10 @@ void test_failed_read_keeps_the_alert_state() {
 void test_failed_read_keeps_the_hysteresis() {
   Reading r = healthyReading();
   uint8_t mask = 0;
-  r.soilPct = 20.0f; mask = evaluateAlerts(r, Thresholds(), mask);    // dry: on
-  r.soilPct = 22.0f; mask = evaluateAlerts(r, Thresholds(), mask);    // inside the margin: still on
+  r.soilPct = 16.0f; mask = evaluateAlerts(r, Thresholds(), mask);    // dry: on
+  r.soilPct = 18.0f; mask = evaluateAlerts(r, Thresholds(), mask);    // inside the margin: still on
   r.soilOk = false;  mask = evaluateAlerts(r, Thresholds(), mask);    // failed read
-  r.soilOk = true;   mask = evaluateAlerts(r, Thresholds(), mask);    // 22 % again
+  r.soilOk = true;   mask = evaluateAlerts(r, Thresholds(), mask);    // 18 % again
   TEST_ASSERT_TRUE(has(mask, ALERT_SOIL_DRY));                        // must not have dropped out
 }
 
@@ -227,14 +280,14 @@ void test_alert_names_values_and_thresholds() {
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 44.0f, alertValue(ALERT_AIR_DRY, r));
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 3.0f, alertValue(ALERT_TOO_DARK, r));
 
-  TEST_ASSERT_FLOAT_WITHIN(0.01f, 21.0f, alertThreshold(ALERT_SOIL_DRY, t));
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 17.0f, alertThreshold(ALERT_SOIL_DRY, t));
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 40.0f, alertThreshold(ALERT_SOIL_WET, t));
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 90.0f, alertThreshold(ALERT_TOO_HOT, t));
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 50.0f, alertThreshold(ALERT_TOO_COLD, t));
-  TEST_ASSERT_FLOAT_WITHIN(0.01f, 60.0f, alertThreshold(ALERT_AIR_DRY, t));
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 30.0f, alertThreshold(ALERT_AIR_DRY, t));
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 70.0f, alertThreshold(ALERT_AIR_HUMID, t));
-  TEST_ASSERT_FLOAT_WITHIN(0.01f, 500.0f, alertThreshold(ALERT_TOO_DARK, t));
-  TEST_ASSERT_FLOAT_WITHIN(0.01f, 10000.0f, alertThreshold(ALERT_TOO_BRIGHT, t));
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 1.0f, alertThreshold(ALERT_TOO_DARK, t));
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, alertThreshold(ALERT_TOO_BRIGHT, t));
 }
 
 // --------------------------------------------------------------------------------- telemetry
@@ -463,6 +516,9 @@ int main(int, char**) {
   RUN_TEST(test_limit_itself_counts_as_alert);
   RUN_TEST(test_hysteresis_stops_flapping);
   RUN_TEST(test_hysteresis_on_upper_limit);
+  RUN_TEST(test_humidity_and_light_limits_count_as_alert);
+  RUN_TEST(test_light_hysteresis_is_a_fraction_of_the_limit);
+  RUN_TEST(test_measured_adc_readings_give_the_expected_light_state);
   RUN_TEST(test_missing_sensor_raises_nothing);
   RUN_TEST(test_failed_read_keeps_the_alert_state);
   RUN_TEST(test_failed_read_keeps_the_hysteresis);
