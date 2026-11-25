@@ -214,7 +214,8 @@
                 "p05a000000000111",
                 "p05a000000000112",
                 "p05a000000000113",
-                "p05a000000000118"
+                "p05a000000000118",
+                "p05a000000000129"
             ]
         ]
     },
@@ -1325,9 +1326,9 @@
         "type": "comment",
         "z": "p05a000000000001",
         "name": "Phone push: set NTFY_TOPIC (double-click me)",
-        "info": "Sends a notification to a phone when the soil is dry.\n\n1. Install the ntfy app on the phone (ntfy.sh) and subscribe to a topic with a long random name.\n2. Start Node-RED with that name in the environment:  NTFY_TOPIC=<your topic> node-red\n3. Pull the soil sensor out of the soil. The phone gets 'Your plant needs water.'\n\nThe topic is not stored in the flow because it works like a password. Without NTFY_TOPIC nothing is sent. The number under the 'push result' node is the HTTP status: 200 means ntfy accepted it.",
-        "x": 1110,
-        "y": 710,
+        "info": "Sends a notification to a phone when the soil is dry.\n\n1. Install the ntfy app on the phone (ntfy.sh) and subscribe to a topic with a long random name.\n2. Start Node-RED with that name in the environment:  NTFY_TOPIC=<your topic> node-red\n3. Pull the soil sensor out of the soil. The phone gets 'Your plant needs water.'\n\nOne notification per dry spell. It is also sent when Node-RED starts while the soil is already dry, with the next reading that arrives. The topic is not stored in the flow because it works like a password. Without NTFY_TOPIC nothing is sent. The number under the 'push result' node is the HTTP status: 200 means ntfy accepted it.",
+        "x": 1090,
+        "y": 770,
         "wires": []
     },
     {
@@ -1335,7 +1336,7 @@
         "type": "function",
         "z": "p05a000000000001",
         "name": "phone push (ntfy)",
-        "func": "// Phone notification for the alerts a person has to act on, sent through ntfy.sh.\n//\n// The ntfy topic works like a password: anyone who knows it can read these notifications and\n// send fake ones. So it is not stored in this flow. Start Node-RED with the environment\n// variable NTFY_TOPIC set to your topic. Without it this node sends nothing.\nconst topic = env.get('NTFY_TOPIC');\nif (!topic) return null;\n\nconst a = msg.payload;\nif (!a || typeof a !== 'object' || a.active !== true) return null;    // only when an alert is raised\n\n// Only the alerts worth a phone buzz. too_dark is left out on purpose: it is raised every night.\nconst TEXT = { soil_dry: 'Your plant needs water.' };\nconst text = TEXT[a.type];\nif (!text) return null;\n\nconst detail = (typeof a.value === 'number' && isFinite(a.value))\n    ? ' Soil moisture is ' + a.value.toFixed(0) + ' %.' : '';\nreturn {\n    method: 'POST',\n    url: 'https://ntfy.sh/' + encodeURIComponent(topic),\n    headers: { 'Title': 'Plant monitor', 'Tags': 'seedling', 'Priority': 'high' },\n    payload: text + detail\n};\n",
+        "func": "// Phone notification when the soil is dry, sent through ntfy.sh.\n//\n// It follows the state, not only the moment the alert is raised. Every telemetry message\n// carries the list of active alerts, so a dry plant is also noticed when Node-RED was started\n// (or the computer woke up) after the alert message had already gone by.\n// One notification per dry spell. If ntfy does not confirm it, a later message tries again.\n//\n// The ntfy topic works like a password: anyone who knows it can read these notifications and\n// send fake ones. So it is not stored in this flow. Start Node-RED with the environment\n// variable NTFY_TOPIC set to your topic. Without it this node sends nothing.\nconst topic = env.get('NTFY_TOPIC');\nif (!topic) return null;\n\nconst p = msg.payload;\nif (!p || typeof p !== 'object') return null;\n\nlet dry, value;\nif (typeof p.seq === 'number' && Array.isArray(p.alerts)) {\n    // Telemetry. A reading that waited in the device's offline queue says nothing about now.\n    if ((p.late_s || 0) > 120) return null;\n    dry = p.alerts.includes('soil_dry');\n    value = p.soil_pct;\n} else if (p.type === 'soil_dry' && typeof p.active === 'boolean') {\n    // The alert message itself.\n    dry = p.active;\n    value = p.value;\n} else {\n    return null;        // other alerts are not sent to the phone: too_dark is raised every night\n}\n\nconst st = flow.get('plantPush') || { ok: false, lastTry: 0 };\nif (!dry) {\n    flow.set('plantPush', { ok: false, lastTry: 0 });     // watered: the next dry spell notifies again\n    return null;\n}\nif (st.ok) return null;                                   // this dry spell was already notified\nconst now = Date.now();\nif (now - st.lastTry < 60000) return null;                // at most one attempt per minute\nflow.set('plantPush', { ok: false, lastTry: now });\n\nconst detail = (typeof value === 'number' && isFinite(value))\n    ? ' Soil moisture is ' + value.toFixed(0) + ' %.' : '';\nreturn {\n    method: 'POST',\n    url: 'https://ntfy.sh/' + encodeURIComponent(topic),\n    headers: { 'Title': 'Plant monitor', 'Tags': 'seedling', 'Priority': 'high' },\n    payload: 'Your plant needs water.' + detail,\n    triedAt: now\n};\n",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -1370,6 +1371,26 @@
         "y": 710,
         "wires": [
             [
+                "p05a00000000012c"
+            ]
+        ]
+    },
+    {
+        "id": "p05a00000000012c",
+        "type": "function",
+        "z": "p05a000000000001",
+        "name": "push confirmed",
+        "func": "// ntfy answered. 200 means it has the notification, so stop trying for this dry spell.\n// triedAt is compared so an answer that arrives after the plant was watered changes nothing.\nconst st = flow.get('plantPush');\nif (msg.statusCode === 200 && st && st.lastTry === msg.triedAt) {\n    flow.set('plantPush', { ok: true, lastTry: st.lastTry });\n}\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 850,
+        "y": 710,
+        "wires": [
+            [
                 "p05a00000000012b"
             ]
         ]
@@ -1387,7 +1408,7 @@
         "targetType": "msg",
         "statusVal": "statusCode",
         "statusType": "msg",
-        "x": 850,
+        "x": 1060,
         "y": 710,
         "wires": []
     }

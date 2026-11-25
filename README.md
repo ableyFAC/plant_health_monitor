@@ -233,7 +233,7 @@ When the soil gets dry the flow can also send a notification to a phone through 
 2. Start Node-RED with that name: `NTFY_TOPIC=plant-xxxxxxxx node-red`
 3. Pull the soil sensor out of the soil. The phone shows "Your plant needs water."
 
-The topic name works like a password, because anyone who knows it can read the notifications. That is why it comes from an environment variable and is not stored in the flow. Without `NTFY_TOPIC` nothing is sent. Only `soil_dry` is sent to the phone: `too_dark` would go off every night. It is sent once when the alert is raised, and again if the board restarts while the soil is still dry. The number under the "push result" node is the answer from ntfy, 200 means accepted.
+The topic name works like a password, because anyone who knows it can read the notifications. That is why it comes from an environment variable and is not stored in the flow. Without `NTFY_TOPIC` nothing is sent. Only `soil_dry` is sent to the phone: `too_dark` would go off every night. There is one notification per dry spell. The flow reads the alert list in every reading, not only the alert message, so it also notifies when Node-RED was started, or the computer woke up, while the soil was already dry. If ntfy does not confirm the notification, it is tried again with a later reading. The number under the "push result" node is the answer from ntfy, 200 means accepted.
 
 ### Message log
 
