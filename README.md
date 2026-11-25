@@ -8,13 +8,13 @@ The project uses an ESP32 with the Arduino framework alongside several component
 STEMMA soil sensor ─┐
 SHT40 ──────────────┼─ ESP32 ──(Wi-Fi, TLS, MQTT, port 8883)──> EMQX Cloud ──> Node-RED dashboard
 photoresistor ──────┘    │                                                        │
-                 on-board LED (OLED, red LED,                      messages.jsonl (every message)
-                 buzzer are optional)                              phone notification
+                    on-board LED                                   messages.jsonl (every message)
+                                                                   phone notification
 ```
 
-- Every 5 seconds the board reads the sensors and checks the alert limits (and refreshes the OLED if one is connected). Every 15 seconds it prints the readings on the serial monitor.
+- Every 5 seconds the board reads the sensors and checks the alert limits. Every 15 seconds it prints the readings on the serial monitor.
 - Every 15 minutes it publishes one reading. The `FAST` serial command switches to 10 seconds for a demo.
-- When a reading crosses a limit it publishes an alert right away. Dry soil also lights the blue LED on the ESP32 board (GPIO2). If a red LED and a buzzer from the kit are wired, the LED lights too and the buzzer beeps once.
+- When a reading crosses a limit it publishes an alert right away. Dry soil also lights the blue LED on the ESP32 board (GPIO2), so the device shows it without the dashboard.
 - Readings go through a queue on the board. If Wi-Fi or the broker is down they wait there and are sent after it reconnects, with the time they were taken.
 - A watchdog reboots the board if the main loop hangs for 90 seconds.
 
@@ -37,9 +37,9 @@ The sections below have the details. This is the order to do them in.
 | Adafruit STEMMA soil sensor (I2C, capacitive) | 1 |
 | SHT40 temperature and humidity sensor | 1 |
 | CdS photoresistor + 10 kΩ resistor | 1 |
-| SSD1306 128x64 SPI OLED (from the kit, optional) | 1 |
-| Red LED + 220 Ω resistor (from the kit, optional) | 1 |
-| Passive buzzer (from the kit, optional) | 1 |
+| Breadboard, jumper wires, USB cable and a 5 V USB power supply | |
+
+The blue LED used for the dry-soil alert is the one on the ESP32 board, so no extra part is needed for it.
 
 ### Wiring
 
@@ -55,18 +55,10 @@ The sections below have the details. This is the order to do them in.
 | | SCL | GPIO22 |
 | Photoresistor | one leg | 3V3 |
 | | other leg | GPIO34, and through the 10 kΩ resistor to GND |
-| OLED | SCK (D0) | GPIO18 |
-| | MOSI (D1) | GPIO23 |
-| | CS | GPIO5 |
-| | DC | GPIO16 |
-| | RES | GPIO17 |
-| | VCC / GND | 3V3 / GND |
-| Red LED | anode, through 220 Ω | GPIO2 |
-| Buzzer | + | GPIO27 |
 
 Wire the soil sensor by the pin names printed next to its connector, not by wire colour: on our cable the colours are in the opposite order from the usual one (red is SDA, black is SCL, white is VIN, yellow is GND). Swapping VIN and GND can damage the sensor.
 
-The soil sensor is at I2C address 0x36 and the SHT40 at 0x44. GPIO34 is used for the photoresistor because only the ADC1 pins work while Wi-Fi is on. The firmware runs without the OLED, LED and buzzer. If a sensor gives no reading its values are sent as `null` and its alerts keep the state they had. A sensor that did not answer at boot is tried again every minute.
+The soil sensor is at I2C address 0x36 and the SHT40 at 0x44. GPIO34 is used for the photoresistor because only the ADC1 pins work while Wi-Fi is on. If a sensor gives no reading its values are sent as `null` and its alerts keep the state they had. A sensor that did not answer at boot is tried again every minute.
 
 Push the soil sensor into the soil until the whole pointed part is covered. The electronics at the top stay out of the soil.
 
@@ -174,7 +166,7 @@ Alert:
 
 They are in `lib/plant_logic/plant_logic.h` (`struct Thresholds`). Temperature follows the sources at the end of this file. Soil, humidity and light were set from what the device measured on 2026-11-23: with the first values (dry soil at 21 %, dry air at 60 %, too dark at 500 fc) those alerts were on all the time with a watered plant in a normal room.
 
-| Alert | Raised when | Status line (serial monitor, OLED) |
+| Alert | Raised when | Status line on the serial monitor |
 |---|---|---|
 | `soil_dry` / `soil_wet` | soil moisture at or below 17 % / at or above 40 % | WATER ME / TOO WET |
 | `too_hot` / `too_cold` | air at or above 90 °F / at or below 50 °F | TOO HOT / TOO COLD |
@@ -304,7 +296,7 @@ The firmware tests cover the unit conversions, every alert and its hysteresis, t
 | `src/plant.wifi.cpp` | Wi-Fi, MQTT over TLS, credentials in NVS, clock, boot counter |
 | `include/broker_ca.h` | root CA used to verify the broker |
 | `lib/plant_logic/` | logic without hardware: conversions, limits, JSON, offline queue |
-| `include/iot_*.h` | course helpers: pin map, OLED, serial input |
+| `include/iot_*.h` | small helpers: pin map, timing, serial input for the settings |
 | `test/test_native/` | unit tests for `lib/plant_logic` |
 | `nodered/flows.json` | dashboard, message log and phone notification |
 | `tools/analyze_log.py` | reliability numbers from the message log |

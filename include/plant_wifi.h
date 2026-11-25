@@ -12,7 +12,7 @@ extern PubSubClient mqtt;              // use mqtt.connected() / mqtt.publish(..
 extern const String TOPIC_TELEMETRY;   // plant/<DEVICE_ID>/telemetry  JSON reading, not retained
 extern const String TOPIC_ALERT;       // plant/<DEVICE_ID>/alert      JSON, when a limit is crossed
 extern const String TOPIC_STATUS;      // plant/<DEVICE_ID>/status     "online"/"offline", retained
-extern uint32_t pubOk, pubFail;        // publish counters (shown in STATUS / OLED)
+extern uint32_t pubOk, pubFail;        // publish counters (shown in STATUS)
  
 void netSetup();            // startup PROVISION/WIFI/FORGET window, load creds, configure MQTT
 void netLoop();             // call every pass of loop(): keeps Wi-Fi and MQTT connected

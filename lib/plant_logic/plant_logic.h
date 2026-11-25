@@ -73,7 +73,7 @@ struct Thresholds {
   float lightHystFrac = 0.10f;   // 10 % of the limit
 };
 
-// One bit per alert. The order is also the priority for the one-line status on the OLED.
+// One bit per alert. The order is also the priority for the one-line status text.
 enum AlertBit : uint8_t {
   ALERT_SOIL_DRY = 0,
   ALERT_SOIL_WET,
@@ -89,7 +89,7 @@ enum AlertBit : uint8_t {
 constexpr uint8_t alertBitMask(uint8_t bit) { return (uint8_t)(1u << bit); }
 
 const char* alertName(uint8_t bit);     // "soil_dry": the "type" field of an alert message
-const char* alertAdvice(uint8_t bit);   // "WATER ME": what the OLED tells the person
+const char* alertAdvice(uint8_t bit);   // "WATER ME": what the status line tells the person
 
 // Which alerts are active for this reading. previousMask is the result of the last call and is
 // what gives the hysteresis. A sensor without a reading (missing, or one failed read) neither

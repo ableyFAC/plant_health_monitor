@@ -5,7 +5,6 @@
 #include "Adafruit_seesaw.h"
 #include "Adafruit_SHT4x.h"
 #include "iot_common.h"          // also pulls in iot_pins.h
-#include "iot_display.h"
 #include "plant_wifi.h"           // Wi-Fi + MQTT + credentials (plant.wifi.cpp)
 #include "plant_logic.h"         // conversions, alert limits, JSON, offline queue (lib/plant_logic)
 
@@ -23,7 +22,7 @@
 // Startup: PROVISION, WIFI or FORGET within 3 s.
 // Running: HELP, STATUS, PUB, FAST, WIFI, PROVISION, FORGET (asks YES or NO before erasing)
 //
-// Libraries: Adafruit seesaw, Adafruit SHT4x, PubSubClient, Adafruit SSD1306, Adafruit GFX.
+// Libraries: Adafruit seesaw, Adafruit SHT4x, PubSubClient.
 // NOTE: with Wi-Fi on, only ADC1 pins (GPIO32-39) work for analogRead. GPIO34 is fine.
 
 // Publish period.
@@ -35,7 +34,7 @@
 //   Alerts do not wait for the period: the limits are checked on every 5 s reading.
 constexpr uint32_t PERIOD_NORMAL_MS = 15UL * 60UL * 1000UL;
 constexpr uint32_t PERIOD_FAST_MS   = 10000;
-constexpr uint32_t CHECK_MS         = 5000;    // sensor read + alert check + OLED
+constexpr uint32_t CHECK_MS         = 5000;    // sensor read + alert check
 // The readings are printed less often than they are checked, so the serial monitor stays
 // readable while someone types a command. An alert that changes is still printed at once.
 constexpr uint32_t PRINT_MS         = 15000;
@@ -54,12 +53,13 @@ constexpr uint32_t SENSOR_RETRY_MS = 60000;
 
 // ---------------- Sensor settings ----------------
 const uint8_t SOIL_ADDR = 0x36;
-const int PHOTO_PIN = 34;           // same pin as IoTPins::POT_ADC: don't wire the pot too
+const int PHOTO_PIN = IoTPins::PHOTO_ADC;   // GPIO34
 const uint16_t SOIL_READ_FAILED = 65535;   // what the seesaw library returns when I2C fails
 
-// ---------------- Local alert outputs ----------------
-const uint8_t LED_PIN    = IoTPins::LED_1;    // red LED (GPIO2, also the blue LED on the board)
-const uint8_t BUZZER_PIN = IoTPins::BUZZER;   // passive buzzer (GPIO27)
+// ---------------- Local alert output ----------------
+// The blue LED on the ESP32 board. It is on while the soil is dry, so the device shows that the
+// plant needs water without the dashboard.
+const uint8_t LED_PIN = IoTPins::ONBOARD_LED;   // GPIO2
 
 // Alert limits. The numbers are the team's house-plant limits and live in
 // lib/plant_logic/plant_logic.h (struct Thresholds); sources are in the README.
@@ -77,7 +77,7 @@ uint32_t periodMs = PERIOD_NORMAL_MS;
 uint32_t lastCaptureMs = 0;
 bool firstCaptureDone = false;
 
-Reading latest;                     // most recent reading (for the OLED and the alert messages)
+Reading latest;                     // most recent reading (for the alert messages)
 uint8_t alertMask = 0;              // alerts that are active right now
 uint8_t reportedMask = 0;           // alert states the broker has been told about
 plant::RecordQueue queue;           // readings waiting to be published
@@ -150,8 +150,8 @@ Reading readSensors()
 // Alerts: decide, act locally, tell the broker
 // ============================================================================================
 
-// Compare the reading with the limits. On a change: print it, and for dry soil light the red LED
-// and beep once. Publishing is done separately so it also works after an outage.
+// Compare the reading with the limits. On a change: print it. The on-board LED follows the dry
+// soil alert. Publishing is done separately so it also works after an outage.
 void updateAlerts(const Reading& r)
 {
   const uint8_t now = plant::evaluateAlerts(r, LIMITS, alertMask);
@@ -164,10 +164,6 @@ void updateAlerts(const Reading& r)
     Serial.printf("ALERT %s %s: value %.1f, limit %.1f\n", plant::alertName(bit),
                   raised ? "raised" : "cleared",
                   plant::alertValue(bit, r), plant::alertThreshold(bit, LIMITS));
-    if (raised && bit == plant::ALERT_SOIL_DRY)
-    {
-      tone(BUZZER_PIN, 2000, 200);       // one short beep, does not block
-    }
   }
   digitalWrite(LED_PIN, (now & plant::alertBitMask(plant::ALERT_SOIL_DRY)) ? HIGH : LOW);
   alertMask = now;
@@ -288,7 +284,7 @@ void drainQueue()
 }
 
 // ============================================================================================
-// Serial + OLED output
+// Serial output
 // ============================================================================================
 
 void printReading(const Reading& r) 
@@ -318,31 +314,6 @@ void printReading(const Reading& r)
   plant::formatAlertList(alerts, sizeof alerts, alertMask);
   Serial.printf("Status: %s | active alerts: %s\n", plant::statusText(alertMask), alerts);
   Serial.println("---------------------------");
-}
-
-// 128x64 OLED, size-1 text: ~21 characters per line, 8 lines. We use 7.
-void drawReading(const Reading& r) 
-{
-  String line1 = r.soilOk ? "Soil " + String(r.soilPct, 0) + "%  " + String(r.soilTempC, 1) + "C"
-                          : String("Soil: no sensor");
-  String line2 = r.airOk  ? "Air " + String(r.airTempC, 1) + "C  " + String(r.humidity, 0) + "%RH"
-                          : String("Air: no SHT40");
-  String line3 = "Light " + String(r.lightPct, 0) + "%  " + String(r.lightFc, 0) + "fc";
-  String line4 = String(wifiUp() ? "WiFi " : "WiFi down ") + (mqtt.connected() ? "MQTT ok" : "MQTT ...");
-  String line5 = String("Sent ") + String((unsigned long)pubOk) + "  Queue " + String((unsigned)queue.size());
-  String line6 = String("> ") + plant::statusText(alertMask);    // "> OK" or "> WATER ME"
-
-  auto& display = iotDisplay();
-  display.clearDisplay();
-  display.setCursor(0, 0);
-  display.println(line1);
-  display.println(line2);
-  display.println(line3);
-  display.println(line4);
-  display.println(line5);
-  display.println();
-  display.println(line6);
-  display.display();
 }
 
 // ============================================================================================
@@ -488,15 +459,10 @@ void setup()
 {
   iotStartSerial("Plant Monitor + MQTT");
   iotInitI2C();                 // SDA 21, SCL 22
-  iotInitSPI();                 // for the OLED
-  iotInitDisplay();
   analogReadResolution(12);     // 0-4095
   pinMode(PHOTO_PIN, INPUT);
   pinMode(LED_PIN, OUTPUT);
   digitalWrite(LED_PIN, LOW);
-  // tone() drives the buzzer with PWM channel 0. Set the channel up once here, otherwise the
-  // first beep prints "LEDC is not initialized" on Serial.
-  ledcSetup(0, 2000, 10);
 
   if (!beginSoilSensor()) Serial.println("Soil sensor NOT found. Check wiring and address.");
   if (!beginAirSensor())  Serial.println("SHT40 NOT found. Check wiring (address 0x44).");
@@ -524,7 +490,6 @@ void loop()
   {
     latest = readSensors();
     updateAlerts(latest);
-    drawReading(latest);
     static uint32_t lastPrint = 0;
     if (!forgetPending && iotEvery(PRINT_MS, lastPrint)) printReading(latest);
   }

@@ -10,7 +10,6 @@
 #include <time.h>
 #include "plant_wifi.h"
 #include "broker_ca.h"           // BROKER_ROOT_CA_PEM: the root CA the broker's certificate must chain to
-#include "iot_display.h"
 #include "iot_provision.h"
 
 // ---------------- Network settings (not secret) ----------------
@@ -290,7 +289,6 @@ void netSetup() {
 
   // Startup window: 3 s to type PROVISION, WIFI or FORGET.
   Serial.println("Type PROVISION (new credentials), WIFI (Wi-Fi only) or FORGET (erase) within 3 s...");
-  iotDisplayLines("Plant monitor", "PROVISION/WIFI/", "FORGET? (3 s, Serial)");
   String cmd = iotReadLine(3000);
   cmd.toUpperCase();
   if (cmd == "FORGET") {
@@ -308,7 +306,6 @@ void netSetup() {
   bool haveCreds = loadCredentials();
   if (cmd == "PROVISION" || !haveCreds) {
     if (!haveCreds) Serial.println("No credentials in NVS yet.");
-    iotDisplayLines("Plant monitor", "Provisioning:", "use Serial Monitor");
     runProvisioning();
   } else {
     // Only say that they are there. The Wi-Fi name, broker host and username are not printed,
